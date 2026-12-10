@@ -16,12 +16,13 @@ LICENSE_FILE = Artistic Copying
 
 MASTER_SITES = https://www.cpan.org/src/5.0/
 
-# Configure asks nothing (-des); the interpreter links libperl in (no
-# libperl.so to find at run time); the man pages go under share/man; no
-# /usr/bin/perl link.
+# Configure asks nothing (-des) and is told the system (its own guess for
+# an unknown uname is sysv, which reads no hints); the interpreter links
+# libperl in (no libperl.so to find at run time); the man pages go under
+# share/man; no /usr/bin/perl link.
 CONFIGURE_SCRIPT = Configure
 CONFIGURE_CMD = cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(CONFIGURE_ENV) \
-	sh ./Configure -des -Dprefix='$(PREFIX)' -Dcc='$(CC)' \
+	sh ./Configure -des -Dosname=zedbsd -Dprefix='$(PREFIX)' -Dcc='$(CC)' \
 	-Doptimize='$(CFLAGS)' -Dldflags='$(ZPORTS_LDFLAGS)' \
 	-Dman1dir='$(PREFIX)/share/man/man1' -Dman3dir='$(PREFIX)/share/man/man3' \
 	-Dinstallusrbinperl=undef -Dmake='$(MAKE_CMD)' -Uusethreads

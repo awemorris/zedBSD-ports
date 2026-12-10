@@ -1,11 +1,13 @@
-Add hints for zedBSD.
+Add hints and a config.arch for zedBSD.
 
 Configure reads hints/<uname -s, in lower case>.sh; zedBSD has none, and
 without it Configure does not know how to make a dynamic extension.
+config.arch sets what Configure's own probes get wrong on zedBSD (it is
+loaded after them).
 
 --- /dev/null
 +++ b/hints/zedbsd.sh
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,13 @@
 +# hints/zedbsd.sh: zedBSD (zedBSD-ports, lang/perl5).
 +#
 +# An ELF system whose C library holds the math, thread and dlopen
@@ -18,3 +20,22 @@ without it Configure does not know how to make a dynamic extension.
 +libpth='/usr/local/lib /usr/lib /lib'
 +glibpth="$libpth"
 +usenm='false'
++
+--- /dev/null
++++ b/config.arch
+@@ -0,0 +1,15 @@
++# config.arch: zedBSD (zedBSD-ports, lang/perl5).  Configure loads this
++# after its probes, which a hints file cannot overrule.
++#
++# <netdb.h> declares gethostbyname() and gethostbyaddr() with their POSIX
++# types but has no gethostent(), the function Configure looks for; with
++# d_gethostprotos undef, pp_sys.c would declare them again with the old
++# types and fail to compile.
++case "$osname" in
++zedbsd)
++	d_gethostprotos='define'
++	netdb_host_type='const void *'
++	netdb_hlen_type='socklen_t'
++	netdb_name_type='const char *'
++	;;
++esac
