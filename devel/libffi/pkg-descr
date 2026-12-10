@@ -1,3 +1,0 @@
-libffi is a portable foreign function interface library: a program
-calls a function whose arguments it learns only at run time, and makes
-closures that other code calls as ordinary functions.
