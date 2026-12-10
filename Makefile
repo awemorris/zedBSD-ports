@@ -42,9 +42,17 @@ PACKAGES ?= $(PORTSDIR)/packages
 # A site tried before a port's own MASTER_SITES (a mirror of the archives).
 MASTER_SITE_OVERRIDE ?=
 
-# The compilers and the jobs an upstream build may run.
+# The compilers (the clang package: cc and clang++; there is no c++)
+# and the jobs an upstream build may run.
+# make's own default of CXX is c++, so a default value is replaced too.
+ifeq ($(origin CC),default)
+CC := cc
+endif
 CC ?= cc
-CXX ?= c++
+ifeq ($(origin CXX),default)
+CXX := clang++
+endif
+CXX ?= clang++
 MAKE_JOBS ?= 1
 
 # The programs the framework runs (the base system's).
@@ -74,7 +82,7 @@ list:
 index:
 	@: > '$(PORTSDIR)/INDEX.tmp'
 	@for origin in $(PORT_ORIGINS); do \
-		$(MAKE) -s -C "$(PORTSDIR)/$$origin" describe >> '$(PORTSDIR)/INDEX.tmp' || exit 1; \
+		$(MAKE) -s --no-print-directory -C "$(PORTSDIR)/$$origin" describe >> '$(PORTSDIR)/INDEX.tmp' || exit 1; \
 	done
 	@mv '$(PORTSDIR)/INDEX.tmp' '$(PORTSDIR)/INDEX'
 

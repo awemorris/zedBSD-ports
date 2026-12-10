@@ -53,11 +53,30 @@ install)
 		[ -n "$dir" ] && [ ! -d "$destdir$dir" ] && echo "$dir"
 	done || :)
 	echo "===> Installing $pkgname into ${destdir:-/}"
-	mkdir -p "${destdir:-/}"
-	(cd "$stagedir" && cut -f 2 "$manifest" | sed 's|^|.|' | $pax -rw -pe "${destdir:-/}")
+	# (zedBSD's mkdir -p / fails with EINVAL, so / is not made.)
+	[ -z "$destdir" ] || mkdir -p "$destdir"
+	# File by file from the manifest (the base system's pax -rw takes no
+	# list on its standard input): a file with its mode, a link as a link.
+	while IFS='	' read -r type path value digest; do
+		target=$destdir$path
+		mkdir -p "$(dirname "$target")"
+		case $type in
+		f) rm -f "$target"; cp -p "$stagedir$path" "$target" ;;
+		l) rm -f "$target"; ln -s "$value" "$target" ;;
+		esac
+		# The stage is the builder's; what root installs is root's.
+		[ "$(id -u)" != 0 ] || chown -h 0:0 "$target"
+	done < "$manifest"
+	# The record's own directories that are new (PKG_DBDIR and its
+	# parents), so that uninstall takes them away with the last port.
+	dir=$dbdir
+	while [ -n "$dir" ] && [ "$dir" != / ] && [ ! -d "$destdir$dir" ]; do
+		dirs="$dirs $dir"
+		dir=$(dirname "$dir")
+	done
 	mkdir -p "$db"
 	cp "$manifest" "$db/+MANIFEST"
-	printf '%s\n' $dirs > "$db/+DIRS"
+	printf '%s\n' $dirs | sort > "$db/+DIRS"
 	echo "$pkgname" > "$db/+VERSION"
 	echo "$origin" > "$db/+ORIGIN"
 	echo "$license" > "$db/+LICENSE"
@@ -90,12 +109,15 @@ uninstall)
 			fi ;;
 		esac
 	done < "$db/+MANIFEST"
-	# The directories it created, innermost first, when they are empty.
-	sort -r "$db/+DIRS" | while read -r dir; do
+	dirsfile=$(mktemp)
+	cp "$db/+DIRS" "$dirsfile"
+	rm -rf "$db"
+	# The directories it created, innermost first, when they are empty
+	# (PKG_DBDIR among them when this was the last port).
+	sort -r "$dirsfile" | while read -r dir; do
 		[ -n "$dir" ] && rmdir "$destdir$dir" 2>/dev/null || :
 	done
-	rm -rf "$db"
-	rmdir "$destdir$dbdir" 2>/dev/null || :
+	rm -f "$dirsfile"
 	[ "$kept" = 0 ] || echo "$origin: $kept changed files were left" >&2
 	;;
 *)

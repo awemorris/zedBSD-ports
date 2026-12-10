@@ -36,8 +36,9 @@
 #
 # The targets: fetch checksum extract patch configure build stage install
 # uninstall (deinstall) reinstall package clean distclean describe.
-# Everything up to stage runs as any user; install and uninstall write
-# DESTDIR (default the running system) and run as root there.
+# make with no target goes up to stage.  Everything up to stage runs as
+# any user (the builder: make), and install and uninstall write DESTDIR
+# (default the running system) and run as root there (su; make install).
 #
 
 _ZPORTS_PORT_MK := $(lastword $(MAKEFILE_LIST))
@@ -136,7 +137,7 @@ STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_
 	uninstall deinstall reinstall package clean distclean describe \
 	check-arch depends-build depends-lib depends-run show-depends
 
-all: build
+all: stage
 
 # Whether the port is made for this machine.
 check-arch:

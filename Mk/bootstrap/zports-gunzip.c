@@ -11,9 +11,13 @@
  *
  * The base system has no gzip, but it has an inflater: libz-compat, whose
  * interface is <compat/zlib/zlib.h>.  That library reads raw deflate and
- * the zlib wrapper, not the gzip one, so the gzip header and trailer are
- * read here and the members' data is given to it as raw deflate.  Every
- * member of the file is expanded, and its CRC-32 and length are checked.
+ * the zlib wrapper, not the gzip one, and it takes all the input it is
+ * given (it decodes a stream once the stream is whole, and does not hand
+ * back the bytes after the stream's end).  So the whole file is read, the
+ * gzip header is read here, the deflate data between it and the 8-byte
+ * trailer is given to libz-compat as raw deflate, and the trailer's CRC-32
+ * and length are checked.  A file of one member is what a release archive
+ * is; a file of several members fails the check.
  *
  * Built by Mk/scripts/extract.sh:
  *	cc -O2 -I/usr/include/compat/zlib -o zports-gunzip zports-gunzip.c -L/lib -l:libz-compat.so
@@ -24,12 +28,9 @@
 #include <string.h>
 #include <zlib.h>
 
-#define BUFFER_SIZE 65536
+#define OUTPUT_SIZE 65536
 
-static unsigned char input[BUFFER_SIZE];
-static unsigned char output[BUFFER_SIZE];
-static size_t input_length;
-static size_t input_position;
+static unsigned char output[OUTPUT_SIZE];
 
 /* Stops with a message. */
 static void
@@ -39,153 +40,136 @@ fail(const char *message)
 	exit(1);
 }
 
-/* Refills the input buffer; returns 0 at the end of the input. */
-static int
-refill(void)
+/* Reads the whole standard input; returns its length. */
+static unsigned char *
+read_all(size_t *length)
 {
-	input_length = fread(input, 1, sizeof(input), stdin);
-	input_position = 0;
-	if (ferror(stdin))
-		fail("read error");
-	return input_length != 0;
-}
+	unsigned char *data;
+	unsigned char *grown;
+	size_t size;
+	size_t used;
+	size_t got;
 
-/* Reads one byte; -1 at the end of the input. */
-static int
-next_byte(void)
-{
-	if (input_position == input_length && !refill())
-		return -1;
-	return input[input_position++];
-}
-
-/* Reads one byte that must be there. */
-static unsigned int
-need_byte(void)
-{
-	int byte;
-
-	byte = next_byte();
-	if (byte < 0)
-		fail("truncated gzip header or trailer");
-	return (unsigned int)byte;
+	size = 1 << 20;
+	used = 0;
+	data = malloc(size);
+	if (data == NULL)
+		fail("out of memory");
+	for (;;) {
+		if (used == size) {
+			if (size > ((size_t)-1) / 2)
+				fail("input too large");
+			grown = realloc(data, size * 2);
+			if (grown == NULL)
+				fail("out of memory");
+			data = grown;
+			size *= 2;
+		}
+		got = fread(data + used, 1, size - used, stdin);
+		used += got;
+		if (got == 0) {
+			if (ferror(stdin))
+				fail("read error");
+			break;
+		}
+	}
+	*length = used;
+	return data;
 }
 
 /* Reads a little-endian 32-bit value. */
 static unsigned long
-need_u32(void)
+u32_at(const unsigned char *bytes)
 {
-	unsigned long value;
-	int i;
-
-	value = 0;
-	for (i = 0; i < 4; i++)
-		value |= (unsigned long)need_byte() << (8 * i);
-	return value;
+	return (unsigned long)bytes[0] | (unsigned long)bytes[1] << 8 |
+	    (unsigned long)bytes[2] << 16 | (unsigned long)bytes[3] << 24;
 }
 
-/* Skips a NUL-terminated field. */
-static void
-skip_string(void)
+/* Returns the offset of the deflate data after the header. */
+static size_t
+skip_header(const unsigned char *data, size_t length)
 {
-	while (need_byte() != 0)
-		;
-}
-
-/* Reads one member's header; returns 0 at the end of the input. */
-static int
-read_header(void)
-{
+	size_t position;
+	size_t extra;
 	unsigned int flags;
-	unsigned int extra;
-	int first;
-	int i;
 
-	first = next_byte();
-	if (first < 0)
-		return 0;
-	if (first != 0x1f || need_byte() != 0x8b)
+	if (length < 18 || data[0] != 0x1f || data[1] != 0x8b)
 		fail("not in gzip format");
-	if (need_byte() != 8)
+	if (data[2] != 8)
 		fail("unknown compression method");
-	flags = need_byte();
+	flags = data[3];
 	if (flags & 0xe0)
 		fail("reserved flags set");
-	for (i = 0; i < 6; i++)
-		(void)need_byte();
+	position = 10;
 	if (flags & 0x04) {
-		extra = need_byte();
-		extra |= need_byte() << 8;
-		while (extra-- > 0)
-			(void)need_byte();
+		if (position + 2 > length)
+			fail("truncated header");
+		extra = (size_t)data[position] | (size_t)data[position + 1] << 8;
+		position += 2 + extra;
 	}
-	if (flags & 0x08)
-		skip_string();
-	if (flags & 0x10)
-		skip_string();
-	if (flags & 0x02) {
-		(void)need_byte();
-		(void)need_byte();
+	if (flags & 0x08) {
+		while (position < length && data[position] != 0)
+			position++;
+		position++;
 	}
-	return 1;
-}
-
-/* Expands one member's deflate data, then checks its trailer. */
-static void
-expand_member(void)
-{
-	z_stream stream;
-	unsigned long crc;
-	unsigned long length;
-	size_t produced;
-	int result;
-
-	memset(&stream, 0, sizeof(stream));
-	if (inflateInit2(&stream, -15) != Z_OK)
-		fail("cannot start the inflater");
-	crc = crc32(0L, Z_NULL, 0);
-	length = 0;
-	do {
-		if (input_position == input_length && !refill())
-			fail("truncated deflate data");
-		stream.next_in = input + input_position;
-		stream.avail_in = (uInt)(input_length - input_position);
-		do {
-			stream.next_out = output;
-			stream.avail_out = sizeof(output);
-			result = inflate(&stream, Z_NO_FLUSH);
-			if (result != Z_OK && result != Z_STREAM_END && result != Z_BUF_ERROR)
-				fail("corrupt deflate data");
-			produced = sizeof(output) - stream.avail_out;
-			if (produced > 0) {
-				if (fwrite(output, 1, produced, stdout) != produced)
-					fail("write error");
-				crc = crc32(crc, output, (uInt)produced);
-				length += produced;
-			}
-		} while (stream.avail_out == 0 && result != Z_STREAM_END);
-		input_position = input_length - stream.avail_in;
-	} while (result != Z_STREAM_END);
-	inflateEnd(&stream);
-	if (need_u32() != (crc & 0xffffffffUL))
-		fail("CRC-32 mismatch");
-	if (need_u32() != (length & 0xffffffffUL))
-		fail("length mismatch");
+	if (flags & 0x10) {
+		while (position < length && data[position] != 0)
+			position++;
+		position++;
+	}
+	if (flags & 0x02)
+		position += 2;
+	if (position + 8 > length)
+		fail("truncated header");
+	return position;
 }
 
 int
 main(void)
 {
-	int members;
+	unsigned char *data;
+	size_t length;
+	size_t start;
+	size_t produced;
+	z_stream stream;
+	unsigned long crc;
+	unsigned long total;
+	int result;
 
-	members = 0;
-	while (read_header()) {
-		expand_member();
-		members++;
-	}
-	if (members == 0)
-		fail("empty input");
+	data = read_all(&length);
+	start = skip_header(data, length);
+
+	memset(&stream, 0, sizeof(stream));
+	if (inflateInit2(&stream, -15) != Z_OK)
+		fail("cannot start the inflater");
+	stream.next_in = data + start;
+	stream.avail_in = (uInt)(length - 8 - start);
+	if ((size_t)stream.avail_in != length - 8 - start)
+		fail("input too large");
+	crc = crc32(0L, Z_NULL, 0);
+	total = 0;
+	do {
+		stream.next_out = output;
+		stream.avail_out = sizeof(output);
+		result = inflate(&stream, Z_NO_FLUSH);
+		if (result != Z_OK && result != Z_STREAM_END)
+			fail("corrupt deflate data");
+		produced = sizeof(output) - stream.avail_out;
+		if (produced > 0) {
+			if (fwrite(output, 1, produced, stdout) != produced)
+				fail("write error");
+			crc = crc32(crc, output, (uInt)produced);
+			total += produced;
+		}
+	} while (result != Z_STREAM_END);
+	inflateEnd(&stream);
+
+	if (u32_at(data + length - 8) != (crc & 0xffffffffUL))
+		fail("CRC-32 mismatch (or more than one gzip member)");
+	if (u32_at(data + length - 4) != (total & 0xffffffffUL))
+		fail("length mismatch");
 	if (fflush(stdout) != 0)
 		fail("write error");
+	free(data);
 	return 0;
 }

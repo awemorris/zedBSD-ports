@@ -25,6 +25,17 @@ gunzip_tool() {
 	echo "$tool"
 }
 
+# Expands $1 with the command $2... into a plain tar in WRKDIR and reads
+# it with pax: through a file, not a pipe, so that a failed expansion
+# stops the port (sh has no pipefail).
+expand_and_read() {
+	path=$1
+	shift
+	"$@" < "$path" > "$wrkdir/.distfile.tar"
+	(cd "$wrkdir" && $pax -r -f .distfile.tar)
+	rm -f "$wrkdir/.distfile.tar"
+}
+
 for file in "$@"; do
 	path=$distdir/$file
 	echo "===> Extracting $file"
@@ -33,13 +44,13 @@ for file in "$@"; do
 		(cd "$wrkdir" && $pax -r -f "$path") ;;
 	*.tar.gz|*.tgz)
 		tool=$(gunzip_tool)
-		"$tool" < "$path" | (cd "$wrkdir" && $pax -r) ;;
+		expand_and_read "$path" "$tool" ;;
 	*.tar.xz|*.txz)
 		command -v xz > /dev/null || { echo "extract: $file needs xz (archivers/xz)" >&2; exit 1; }
-		xz -dc < "$path" | (cd "$wrkdir" && $pax -r) ;;
+		expand_and_read "$path" xz -dc ;;
 	*.tar.bz2|*.tbz)
 		command -v bzip2 > /dev/null || { echo "extract: $file needs bzip2 (archivers/bzip2)" >&2; exit 1; }
-		bzip2 -dc < "$path" | (cd "$wrkdir" && $pax -r) ;;
+		expand_and_read "$path" bzip2 -dc ;;
 	*)
 		cp "$path" "$wrkdir/" ;;
 	esac
