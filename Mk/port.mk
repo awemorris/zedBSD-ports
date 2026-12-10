@@ -1,0 +1,248 @@
+# zedBSD-ports
+# Copyright (C) 2026 Awe Morris
+#
+# SPDX-License-Identifier: Zlib
+
+#
+# The rules every port shares.  A port's Makefile sets its variables and
+# ends with
+#
+#	include ../../Mk/port.mk
+#
+# Written for the make of the base system (make(1)): POSIX rules, ifeq,
+# ifdef, define and the functions make(1) lists; nothing else.
+#
+# The variables of a port:
+#
+#   PORTNAME DISTVERSION     the name and the upstream version
+#   PORTREVISION             zedBSD's revision of the port (default 0);
+#                            raised when its patches or Makefile change
+#   COMMENT WWW              one line about it, and its home
+#   LICENSE LICENSE_FILE     the SPDX expression, and the file in WRKSRC
+#   MASTER_SITES             where DISTFILES are (tried in order)
+#   DISTFILES                the archives (default PORTNAME-DISTVERSION.tar.gz);
+#                            their size and SHA-256 are in distinfo
+#   WRKSRC                   the extracted tree (default PORTNAME-DISTVERSION)
+#   USES                     configure | gmake | make | cmake | meson
+#   CONFIGURE_ARGS MAKE_ARGS INSTALL_TARGET
+#   LIB_DEPENDS RUN_DEPENDS BUILD_DEPENDS
+#                            FILE:ORIGIN, the port ORIGIN (GENRE/NAME)
+#                            installed when FILE (under LOCALBASE, or an
+#                            absolute path) is missing
+#   BASE_DEPENDS             absolute paths the base system must have
+#   ONLY_FOR_ARCHS NOT_FOR_ARCHS
+#   STAGE_REMOVE             paths under the stage's PREFIX to drop
+#                            (shell patterns, such as lib/*.a)
+#
+# The targets: fetch checksum extract patch configure build stage install
+# uninstall (deinstall) reinstall package clean distclean describe.
+# Everything up to stage runs as any user; install and uninstall write
+# DESTDIR (default the running system) and run as root there.
+#
+
+_ZPORTS_PORT_MK := $(lastword $(MAKEFILE_LIST))
+PORTSDIR := $(patsubst %/,%,$(dir $(abspath $(dir $(_ZPORTS_PORT_MK)))))
+ZPORTS_SETTINGS_ONLY := 1
+include $(PORTSDIR)/Makefile
+
+SCRIPTSDIR := $(PORTSDIR)/Mk/scripts
+
+################################################
+# The port
+################################################
+
+MASTERDIR := $(shell pwd)
+PKGORIGIN := $(notdir $(patsubst %/,%,$(dir $(MASTERDIR))))/$(notdir $(MASTERDIR))
+ARCH ?= $(shell uname -m)
+
+ifndef PORTNAME
+$(error $(PKGORIGIN): PORTNAME is not set)
+endif
+ifndef DISTVERSION
+$(error $(PKGORIGIN): DISTVERSION is not set)
+endif
+
+PORTREVISION ?= 0
+PKGNAME := $(PORTNAME)-$(DISTVERSION)$(if $(filter-out 0,$(PORTREVISION)),_$(PORTREVISION))
+DISTFILES ?= $(PORTNAME)-$(DISTVERSION).tar.gz
+DISTINFO_FILE ?= $(MASTERDIR)/distinfo
+PATCHDIR ?= $(MASTERDIR)/patches
+FILESDIR ?= $(MASTERDIR)/files
+PATCHES ?= $(sort $(wildcard $(PATCHDIR)/*.patch))
+
+WRKDIR ?= $(WRKDIRPREFIX)/$(ARCH)/$(PKGORIGIN)
+WRKSRC ?= $(WRKDIR)/$(PORTNAME)-$(DISTVERSION)
+STAGEDIR ?= $(WRKDIR)/stage
+DESTDIR ?=
+
+LIB_DEPENDS ?=
+RUN_DEPENDS ?=
+BUILD_DEPENDS ?=
+BASE_DEPENDS ?=
+ONLY_FOR_ARCHS ?=
+NOT_FOR_ARCHS ?=
+STAGE_REMOVE ?=
+LICENSE ?=
+LICENSE_FILE ?=
+COMMENT ?=
+CONFIGURE_ARGS ?=
+MAKE_ARGS ?=
+INSTALL_TARGET ?= install
+
+# What a build is told of LOCALBASE: its headers, its libraries (and the
+# run-time search path, so a program finds them whether or not the loader
+# searches LOCALBASE/lib itself) and its pkg-config files.
+CPPFLAGS ?=
+CFLAGS ?= -O2
+LDFLAGS ?=
+ZPORTS_CPPFLAGS := -I$(LOCALBASE)/include $(CPPFLAGS)
+ZPORTS_LDFLAGS := -L$(LOCALBASE)/lib -Wl,-rpath,$(PREFIX)/lib $(LDFLAGS)
+CONFIGURE_ENV ?=
+MAKE_ENV ?=
+ZPORTS_ENV := CC='$(CC)' CXX='$(CXX)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
+	LDFLAGS='$(ZPORTS_LDFLAGS)' PKG_CONFIG_PATH='$(LOCALBASE)/lib/pkgconfig:$(LOCALBASE)/share/pkgconfig'
+
+# The cookies: each step is done once, until clean.
+COOKIE_EXTRACT := $(WRKDIR)/.extract_done
+COOKIE_PATCH := $(WRKDIR)/.patch_done
+COOKIE_CONFIGURE := $(WRKDIR)/.configure_done
+COOKIE_BUILD := $(WRKDIR)/.build_done
+COOKIE_STAGE := $(WRKDIR)/.stage_done
+STAGE_MANIFEST := $(WRKDIR)/+MANIFEST
+
+# The method of the port's upstream build.
+ifneq ($(filter configure,$(USES)),)
+include $(PORTSDIR)/Mk/uses/configure.mk
+endif
+ifneq ($(filter gmake,$(USES)),)
+include $(PORTSDIR)/Mk/uses/gmake.mk
+endif
+ifneq ($(filter cmake,$(USES)),)
+include $(PORTSDIR)/Mk/uses/cmake.mk
+endif
+ifneq ($(filter meson,$(USES)),)
+include $(PORTSDIR)/Mk/uses/meson.mk
+endif
+MAKE_CMD ?= make
+CONFIGURE_SCRIPT ?=
+BUILD_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) -j$(MAKE_JOBS) $(MAKE_ARGS)
+STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_ARGS) DESTDIR='$(STAGEDIR)' $(INSTALL_TARGET)
+
+################################################
+# The goals
+################################################
+
+.PHONY: all fetch checksum extract patch configure build stage install \
+	uninstall deinstall reinstall package clean distclean describe \
+	check-arch depends-build depends-lib depends-run show-depends
+
+all: build
+
+# Whether the port is made for this machine.
+check-arch:
+	@if [ -n '$(strip $(ONLY_FOR_ARCHS))' ]; then \
+		case ' $(ONLY_FOR_ARCHS) ' in *' $(ARCH) '*) ;; \
+		*) echo "$(PKGORIGIN): only for $(ONLY_FOR_ARCHS), not $(ARCH)" >&2; exit 1 ;; esac; \
+	fi
+	@case ' $(NOT_FOR_ARCHS) ' in *' $(ARCH) '*) \
+		echo "$(PKGORIGIN): not for $(ARCH)" >&2; exit 1 ;; esac
+
+fetch: check-arch
+	@sh '$(SCRIPTSDIR)/distfiles.sh' fetch '$(DISTDIR)' '$(DISTINFO_FILE)' \
+		'$(FETCH)' '$(SHA256)' '$(MASTER_SITE_OVERRIDE) $(MASTER_SITES)' $(DISTFILES)
+
+checksum: fetch
+	@sh '$(SCRIPTSDIR)/distfiles.sh' checksum '$(DISTDIR)' '$(DISTINFO_FILE)' \
+		'$(FETCH)' '$(SHA256)' '' $(DISTFILES)
+
+extract: $(COOKIE_EXTRACT)
+$(COOKIE_EXTRACT):
+	@$(MAKE) -s checksum
+	@rm -rf '$(WRKDIR)'
+	@mkdir -p '$(WRKDIR)'
+	@sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
+		'$(WRKDIRPREFIX)/$(ARCH)/.bootstrap' $(DISTFILES)
+	@touch '$@'
+
+patch: $(COOKIE_PATCH)
+$(COOKIE_PATCH): $(COOKIE_EXTRACT)
+	@for p in $(PATCHES) ''; do \
+		[ -n "$$p" ] || continue; \
+		echo "===> Applying $${p##*/}"; \
+		$(PATCH) -p1 -N -s -d '$(WRKSRC)' -i "$$p" || exit 1; \
+	done
+	@touch '$@'
+
+# The ports this one is built against or with, installed first.
+depends-build:
+	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(BUILD_DEPENDS)
+depends-lib:
+	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(LIB_DEPENDS)
+depends-run:
+	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(RUN_DEPENDS)
+
+configure: $(COOKIE_CONFIGURE)
+$(COOKIE_CONFIGURE): $(COOKIE_PATCH)
+	@$(MAKE) -s depends-build depends-lib
+	@for f in $(BASE_DEPENDS) ''; do \
+		[ -n "$$f" ] || continue; \
+		test -e "$$f" || { echo "$(PKGORIGIN): the base system has no $$f" >&2; exit 1; }; \
+	done
+	@echo "===> Configuring $(PKGNAME)"
+	$(if $(strip $(CONFIGURE_SCRIPT)),$(CONFIGURE_CMD),@:)
+	@touch '$@'
+
+build: $(COOKIE_BUILD)
+$(COOKIE_BUILD): $(COOKIE_CONFIGURE)
+	@echo "===> Building $(PKGNAME)"
+	$(BUILD_CMD)
+	@touch '$@'
+
+# The upstream install into the stage, the paths the port drops, and the
+# manifest of what is left (what install copies and uninstall removes).
+stage: $(COOKIE_STAGE)
+$(COOKIE_STAGE): $(COOKIE_BUILD)
+	@echo "===> Staging $(PKGNAME)"
+	@rm -rf '$(STAGEDIR)'
+	@mkdir -p '$(STAGEDIR)'
+	$(STAGE_CMD)
+	@sh '$(SCRIPTSDIR)/stage.sh' '$(STAGEDIR)' '$(PREFIX)' '$(SHA256)' '$(STAGE_MANIFEST)' \
+		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
+	@touch '$@'
+
+install: $(COOKIE_STAGE)
+	@$(MAKE) -s depends-lib depends-run
+	@sh '$(SCRIPTSDIR)/install.sh' install '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
+		'$(PKGNAME)' '$(PKGORIGIN)' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(LICENSE)' \
+		'$(SHA256)' '$(PAX)' '$(LIB_DEPENDS) $(RUN_DEPENDS)'
+
+uninstall deinstall:
+	@sh '$(SCRIPTSDIR)/install.sh' uninstall '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
+		'$(PKGNAME)' '$(PKGORIGIN)' '' '' '' '$(SHA256)' '$(PAX)' ''
+
+reinstall:
+	@$(MAKE) uninstall
+	@$(MAKE) install
+
+# A package: the stage and its manifest, as one ustar file.
+package: $(COOKIE_STAGE)
+	@mkdir -p '$(PACKAGES)/$(ARCH)'
+	@cp '$(STAGE_MANIFEST)' '$(STAGEDIR)/+MANIFEST'
+	@cd '$(STAGEDIR)' && $(PAX) -w -x ustar -f '$(PACKAGES)/$(ARCH)/$(PKGNAME).tar' .
+	@rm -f '$(STAGEDIR)/+MANIFEST'
+	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar"
+
+clean:
+	@rm -rf '$(WRKDIR)'
+
+distclean: clean
+	@for f in $(DISTFILES) ''; do [ -n "$$f" ] || continue; rm -f '$(DISTDIR)/'"$$f"; done
+
+show-depends:
+	@echo 'build: $(BUILD_DEPENDS)'
+	@echo 'lib: $(LIB_DEPENDS)'
+	@echo 'run: $(RUN_DEPENDS)'
+	@echo 'base: $(BASE_DEPENDS)'
+
+describe:
+	@echo '$(PKGORIGIN)|$(PKGNAME)|$(COMMENT)|$(LIB_DEPENDS)|$(BUILD_DEPENDS)|$(RUN_DEPENDS)|$(LICENSE)'

@@ -1,0 +1,86 @@
+# zedBSD-ports
+# Copyright (C) 2026 Awe Morris
+#
+# SPDX-License-Identifier: Zlib
+
+#
+# The shared settings of every port, and the targets of the whole tree.
+#
+# The tree is built on zedBSD itself, with the make of the base system
+# (/bin/make): this file and Mk/*.mk use only what that make has (the
+# POSIX rules, ifeq/ifdef, define, and the functions of make(1)).  A port
+# whose upstream build needs GNU make depends on devel/gmake.
+#
+# A port's Makefile includes Mk/port.mk, which reads this file with
+# ZPORTS_SETTINGS_ONLY set: only the settings below are taken from it then,
+# not the targets of the whole tree.  A setting is overridden on the
+# command line (make PREFIX=/opt), in the environment, or in local.mk
+# beside this file (not kept in git).
+#
+
+################################################
+# Settings
+################################################
+
+# The top of the tree (this file's directory).
+PORTSDIR ?= $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+
+-include $(PORTSDIR)/local.mk
+
+# Where the ports install, and where they find the ports they need.
+PREFIX ?= /usr/local
+LOCALBASE ?= /usr/local
+
+# The record of the installed ports (under DESTDIR).
+PKG_DBDIR ?= /var/db/zports
+
+# The downloaded archives, the work trees and the packages made.
+DISTDIR ?= $(PORTSDIR)/distfiles
+WRKDIRPREFIX ?= $(PORTSDIR)/work
+PACKAGES ?= $(PORTSDIR)/packages
+
+# A site tried before a port's own MASTER_SITES (a mirror of the archives).
+MASTER_SITE_OVERRIDE ?=
+
+# The compilers and the jobs an upstream build may run.
+CC ?= cc
+CXX ?= c++
+MAKE_JOBS ?= 1
+
+# The programs the framework runs (the base system's).
+FETCH ?= fetch
+SHA256 ?= cksum -a sha256
+PATCH ?= patch
+PAX ?= pax
+
+################################################
+# The targets of the whole tree
+################################################
+
+ifndef ZPORTS_SETTINGS_ONLY
+
+# Every port: a directory GENRE/NAME with a Makefile.
+PORT_ORIGINS := $(sort $(patsubst $(PORTSDIR)/%/Makefile,%,\
+	$(wildcard $(PORTSDIR)/*/*/Makefile)))
+
+.PHONY: all list index fetch-all checksum-all clean-all
+
+all: list
+
+list:
+	@for origin in $(PORT_ORIGINS); do echo "$$origin"; done
+
+# INDEX: origin|package|version|comment|lib-depends|build-depends|run-depends|license
+index:
+	@: > '$(PORTSDIR)/INDEX.tmp'
+	@for origin in $(PORT_ORIGINS); do \
+		$(MAKE) -s -C "$(PORTSDIR)/$$origin" describe >> '$(PORTSDIR)/INDEX.tmp' || exit 1; \
+	done
+	@mv '$(PORTSDIR)/INDEX.tmp' '$(PORTSDIR)/INDEX'
+
+fetch-all checksum-all clean-all:
+	@for origin in $(PORT_ORIGINS); do \
+		$(MAKE) -C "$(PORTSDIR)/$$origin" $(patsubst %-all,%,$@) || exit 1; \
+	done
+
+endif
