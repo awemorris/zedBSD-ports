@@ -1,0 +1,3 @@
+OpenSSL is a toolkit for the TLS protocol and a general-purpose
+cryptography library.  This installs libssl, libcrypto, their headers
+and pkg-config files, and the openssl command-line program.

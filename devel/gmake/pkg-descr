@@ -1,0 +1,4 @@
+GNU make is the GNU implementation of make, the program that builds a
+tree of files from the rules of its Makefiles.  It is installed as gmake
+for the upstream builds that need GNU make's extensions; the base system's
+make stays /bin/make.

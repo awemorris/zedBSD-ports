@@ -29,9 +29,12 @@ for pattern in "$@"; do
 	done)
 done
 
+# LICENSE_FILE may name several files (words, relative to WRKSRC).
 if [ -n "$license_file" ]; then
 	mkdir -p "$root/share/licenses/$name"
-	cp "$wrksrc/$license_file" "$root/share/licenses/$name/"
+	for file in $license_file; do
+		cp "$wrksrc/$file" "$root/share/licenses/$name/"
+	done
 fi
 
 outside=$(cd "$stagedir" && find . ! -type d -print | while read -r path; do

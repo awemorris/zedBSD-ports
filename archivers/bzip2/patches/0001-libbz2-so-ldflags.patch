@@ -1,0 +1,19 @@
+Link the shared library and bzip2-shared with LDFLAGS.
+
+Makefile-libbz2_so links with CFLAGS only, so the run-time search path
+the ports give every program (-Wl,-rpath,PREFIX/lib, Mk/port.mk) would
+not reach bzip2-shared.
+
+--- a/Makefile-libbz2_so	2026-12-10 20:40:49.842469273 +0900
++++ b/Makefile-libbz2_so	2026-12-10 20:40:49.850469252 +0900
+@@ -35,8 +35,8 @@
+       bzlib.o
+ 
+ all: $(OBJS)
+-	$(CC) -shared -Wl,-soname -Wl,libbz2.so.1.0 -o libbz2.so.1.0.8 $(OBJS)
+-	$(CC) $(CFLAGS) -o bzip2-shared bzip2.c libbz2.so.1.0.8
++	$(CC) -shared -Wl,-soname -Wl,libbz2.so.1.0 -o libbz2.so.1.0.8 $(OBJS) $(LDFLAGS)
++	$(CC) $(CFLAGS) -o bzip2-shared bzip2.c libbz2.so.1.0.8 $(LDFLAGS)
+ 	rm -f libbz2.so.1.0
+ 	ln -s libbz2.so.1.0.8 libbz2.so.1.0
+ 

@@ -1,0 +1,3 @@
+pkgconf reads the .pc files that libraries install and prints the
+compiler and linker flags a program needs to use them.  It is compatible
+with pkg-config, and is installed under that name too.

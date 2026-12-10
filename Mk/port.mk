@@ -18,27 +18,34 @@
 #   PORTREVISION             zedBSD's revision of the port (default 0);
 #                            raised when its patches or Makefile change
 #   COMMENT WWW              one line about it, and its home
-#   LICENSE LICENSE_FILE     the SPDX expression, and the file in WRKSRC
+#   LICENSE LICENSE_FILE     the SPDX expression, and the files in WRKSRC
 #   MASTER_SITES             where DISTFILES are (tried in order)
 #   DISTFILES                the archives (default PORTNAME-DISTVERSION.tar.gz);
 #                            their size and SHA-256 are in distinfo
 #   WRKSRC                   the extracted tree (default PORTNAME-DISTVERSION)
 #   USES                     configure | gmake | make | cmake | meson
 #   CONFIGURE_ARGS MAKE_ARGS INSTALL_TARGET
-#   LIB_DEPENDS RUN_DEPENDS BUILD_DEPENDS
+#   LIB_DEPENDS RUN_DEPENDS BUILD_DEPENDS EXTRACT_DEPENDS
 #                            FILE:ORIGIN, the port ORIGIN (GENRE/NAME)
 #                            installed when FILE (under LOCALBASE, or an
-#                            absolute path) is missing
+#                            absolute path) is missing.  A .tar.xz or
+#                            .tar.bz2 in DISTFILES adds archivers/xz or
+#                            archivers/bzip2 to EXTRACT_DEPENDS itself
 #   BASE_DEPENDS             absolute paths the base system must have
 #   ONLY_FOR_ARCHS NOT_FOR_ARCHS
 #   STAGE_REMOVE             paths under the stage's PREFIX to drop
 #                            (shell patterns, such as lib/*.a)
+#   POST_STAGE_CMD           a command run after the upstream install into
+#                            the stage (such as a link it does not make)
 #
 # The targets: fetch checksum extract patch configure build stage install
-# uninstall (deinstall) reinstall package clean distclean describe.
-# make with no target goes up to stage.  Everything up to stage runs as
-# any user (the builder: make), and install and uninstall write DESTDIR
-# (default the running system) and run as root there (su; make install).
+# uninstall (deinstall) reinstall package clean distclean describe
+# depends.  make with no target goes up to stage.  Everything up to stage
+# runs as any user (the builder: make), and install and uninstall write
+# DESTDIR (default the running system) and run as root there (su; make
+# install).  The ports a port needs are installed as it goes, which
+# writes the system too: as root, make depends installs them all first,
+# and the builder's make then finds them there.
 #
 
 _ZPORTS_PORT_MK := $(lastword $(MAKEFILE_LIST))
@@ -79,10 +86,18 @@ DESTDIR ?=
 LIB_DEPENDS ?=
 RUN_DEPENDS ?=
 BUILD_DEPENDS ?=
+EXTRACT_DEPENDS ?=
+ifneq ($(filter %.tar.xz %.txz,$(DISTFILES)),)
+EXTRACT_DEPENDS += bin/xz:archivers/xz
+endif
+ifneq ($(filter %.tar.bz2 %.tbz,$(DISTFILES)),)
+EXTRACT_DEPENDS += bin/bzip2:archivers/bzip2
+endif
 BASE_DEPENDS ?=
 ONLY_FOR_ARCHS ?=
 NOT_FOR_ARCHS ?=
 STAGE_REMOVE ?=
+POST_STAGE_CMD ?=
 LICENSE ?=
 LICENSE_FILE ?=
 COMMENT ?=
@@ -100,7 +115,7 @@ ZPORTS_CPPFLAGS := -I$(LOCALBASE)/include $(CPPFLAGS)
 ZPORTS_LDFLAGS := -L$(LOCALBASE)/lib -Wl,-rpath,$(PREFIX)/lib $(LDFLAGS)
 CONFIGURE_ENV ?=
 MAKE_ENV ?=
-ZPORTS_ENV := CC='$(CC)' CXX='$(CXX)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
+ZPORTS_ENV := PATH="$(LOCALBASE)/bin:$$PATH" CC='$(CC)' CXX='$(CXX)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
 	LDFLAGS='$(ZPORTS_LDFLAGS)' PKG_CONFIG_PATH='$(LOCALBASE)/lib/pkgconfig:$(LOCALBASE)/share/pkgconfig'
 
 # The cookies: each step is done once, until clean.
@@ -135,7 +150,8 @@ STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_
 
 .PHONY: all fetch checksum extract patch configure build stage install \
 	uninstall deinstall reinstall package clean distclean describe \
-	check-arch depends-build depends-lib depends-run show-depends
+	check-arch depends depends-extract depends-build depends-lib depends-run \
+	show-depends
 
 all: stage
 
@@ -159,9 +175,10 @@ checksum: fetch
 extract: $(COOKIE_EXTRACT)
 $(COOKIE_EXTRACT):
 	@$(MAKE) -s checksum
+	@$(MAKE) -s depends-extract
 	@rm -rf '$(WRKDIR)'
 	@mkdir -p '$(WRKDIR)'
-	@sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
+	@PATH="$(LOCALBASE)/bin:$$PATH" sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
 		'$(WRKDIRPREFIX)/$(ARCH)/.bootstrap' $(DISTFILES)
 	@touch '$@'
 
@@ -170,11 +187,14 @@ $(COOKIE_PATCH): $(COOKIE_EXTRACT)
 	@for p in $(PATCHES) ''; do \
 		[ -n "$$p" ] || continue; \
 		echo "===> Applying $${p##*/}"; \
-		$(PATCH) -p1 -N -s -d '$(WRKSRC)' -i "$$p" || exit 1; \
+		$(PATCH) -p1 -N -d '$(WRKSRC)' -i "$$p" || exit 1; \
 	done
 	@touch '$@'
 
 # The ports this one is built against or with, installed first.
+depends: depends-extract depends-build depends-lib depends-run
+depends-extract:
+	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(EXTRACT_DEPENDS)
 depends-build:
 	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(BUILD_DEPENDS)
 depends-lib:
@@ -207,6 +227,7 @@ $(COOKIE_STAGE): $(COOKIE_BUILD)
 	@rm -rf '$(STAGEDIR)'
 	@mkdir -p '$(STAGEDIR)'
 	$(STAGE_CMD)
+	$(if $(strip $(POST_STAGE_CMD)),$(POST_STAGE_CMD),@:)
 	@sh '$(SCRIPTSDIR)/stage.sh' '$(STAGEDIR)' '$(PREFIX)' '$(SHA256)' '$(STAGE_MANIFEST)' \
 		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
 	@touch '$@'
@@ -240,6 +261,7 @@ distclean: clean
 	@for f in $(DISTFILES) ''; do [ -n "$$f" ] || continue; rm -f '$(DISTDIR)/'"$$f"; done
 
 show-depends:
+	@echo 'extract: $(EXTRACT_DEPENDS)'
 	@echo 'build: $(BUILD_DEPENDS)'
 	@echo 'lib: $(LIB_DEPENDS)'
 	@echo 'run: $(RUN_DEPENDS)'

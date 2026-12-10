@@ -1,0 +1,20 @@
+Add hints for zedBSD.
+
+Configure reads hints/<uname -s, in lower case>.sh; zedBSD has none, and
+without it Configure does not know how to make a dynamic extension.
+
+--- /dev/null
++++ b/hints/zedbsd.sh
+@@ -0,0 +1,12 @@
++# hints/zedbsd.sh: zedBSD (zedBSD-ports, lang/perl5).
++#
++# An ELF system whose C library holds the math, thread and dlopen
++# interfaces; the loader is /lib/ld.so.  The ports live under /usr/local.
++usedl="$define"
++dlsrc='dl_dlopen.xs'
++ccdlflags='-Wl,-E'
++cccdlflags='-fPIC'
++lddlflags='-shared'
++libpth='/usr/local/lib /usr/lib /lib'
++glibpth="$libpth"
++usenm='false'

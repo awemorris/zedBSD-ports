@@ -1,0 +1,4 @@
+XZ Utils is free general-purpose data-compression software with a high
+compression ratio.  It includes the xz command-line tool (and the lzma
+compatibility names) and liblzma, the library of the LZMA2 and .xz
+formats.

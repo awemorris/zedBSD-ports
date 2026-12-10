@@ -1,0 +1,4 @@
+bzip2 compresses files with the Burrows-Wheeler block-sorting algorithm
+and Huffman coding.  This installs the bzip2, bunzip2 and bzcat programs,
+bzip2recover, the bzgrep, bzmore and bzdiff scripts, and the shared
+library libbz2 with its header.
