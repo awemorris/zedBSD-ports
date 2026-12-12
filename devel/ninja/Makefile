@@ -26,16 +26,7 @@ MASTER_SITES = https://github.com/ninja-build/ninja/archive/refs/tags/v$(DISTVER
 
 CROSS_BUILD = only
 
-USES = cmake
-LIB_DEPENDS = lib/libc++.so.1:devel/libcxx
-
-# What the driver of the cross toolchain does not do by itself: find the
-# C++ headers and the runtime of devel/libcxx, which are in the directory of
-# the libraries the build is given, and link them.  (On zedBSD the
-# configuration file of clang++ does this.)
-CXXDEPS = $(CROSS_DEPENDS_ROOT)$(LOCALBASE)
-CMAKE_ARGS = -DBUILD_TESTING=OFF \
-	-DCMAKE_CXX_FLAGS='-isystem $(CXXDEPS)/include/c++/v1' \
-	-DCMAKE_CXX_STANDARD_LIBRARIES='-lc++ -lc++abi -lunwind'
+USES = cmake cxx
+CMAKE_ARGS = -DBUILD_TESTING=OFF
 
 include ../../Mk/port.mk

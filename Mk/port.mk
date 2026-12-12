@@ -23,7 +23,9 @@
 #   DISTFILES                the archives (default PORTNAME-DISTVERSION.tar.gz);
 #                            their size and SHA-256 are in distinfo
 #   WRKSRC                   the extracted tree (default PORTNAME-DISTVERSION)
-#   USES                     configure | gmake | make | cmake | meson
+#   USES                     configure | gmake | make | cmake | meson | cxx
+#                            (cxx: a C++ port; it depends on devel/libcxx, and
+#                            a cross build is given its headers and libraries)
 #   CONFIGURE_ARGS MAKE_ARGS INSTALL_TARGET
 #   LIB_DEPENDS RUN_DEPENDS BUILD_DEPENDS EXTRACT_DEPENDS
 #                            FILE:ORIGIN, the port ORIGIN (GENRE/NAME)
@@ -54,8 +56,8 @@
 # name, version, origin, arch, abi, prefix, comment, www, license, depends,
 # flatsize; Mk/scripts/meta.sh) and +MANIFEST first, then the stage's
 # files; it is a file, made again only when the stage is newer, and the
-# same stage gives the same bytes (SOURCE_DATE_EPOCH, default 1, is the time
-# of every member).  upload puts it in the release bucket (Mk/scripts/upload.sh,
+# same stage gives the same bytes (SOURCE_DATE_EPOCH, default the newest source
+# file's time, is the time of every member).  upload puts it in the release bucket (Mk/scripts/upload.sh,
 # which says what it reads from the environment).  ABI (default
 # zedbsd:MAJOR of uname -r) is what a package says it was built for.
 # install writes the record /var/pkg/db/NAME (PKG_DBDIR: +META +MANIFEST
@@ -170,6 +172,15 @@ ifdef ZPORTS_CROSS
 # host's programs are found as they are on PATH.
 CROSS_DEPENDS_ROOT ?= $(WRKDIRPREFIX)/$(ARCH)/localbase
 ZPORTS_DEPSBASE := $(CROSS_DEPENDS_ROOT)$(LOCALBASE)
+endif
+
+# USES=cxx adds to LIB_DEPENDS, CXXFLAGS and LDFLAGS, so it is read before the
+# environment of the build is made from them.
+ifneq ($(filter cxx,$(USES)),)
+include $(PORTSDIR)/Mk/uses/cxx.mk
+endif
+
+ifdef ZPORTS_CROSS
 ZPORTS_PATH = $$PATH
 ZPORTS_CPPFLAGS := -I$(ZPORTS_DEPSBASE)/include $(CPPFLAGS)
 ZPORTS_LDFLAGS := -L$(ZPORTS_DEPSBASE)/lib -Wl,-rpath-link,$(ZPORTS_DEPSBASE)/lib \
@@ -177,7 +188,7 @@ ZPORTS_LDFLAGS := -L$(ZPORTS_DEPSBASE)/lib -Wl,-rpath-link,$(ZPORTS_DEPSBASE)/li
 ZPORTS_ENV := CC='$(CC)' CXX='$(CXX)' LD='$(LD)' AR='$(AR)' RANLIB='$(RANLIB)' NM='$(NM)' \
 	STRIP='$(STRIP)' OBJCOPY='$(OBJCOPY)' OBJDUMP='$(OBJDUMP)' READELF='$(READELF)' \
 	CC_FOR_BUILD='$(CC_FOR_BUILD)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
-	LDFLAGS='$(ZPORTS_LDFLAGS)' PKG_CONFIG_PATH= \
+	LDFLAGS='$(ZPORTS_LDFLAGS)' $(if $(ZPORTS_CXX),CXXFLAGS='$(CXXFLAGS)') PKG_CONFIG_PATH= \
 	PKG_CONFIG_LIBDIR='$(ZPORTS_DEPSBASE)/lib/pkgconfig:$(ZPORTS_DEPSBASE)/share/pkgconfig' \
 	PKG_CONFIG_SYSROOT_DIR='$(CROSS_DEPENDS_ROOT)' \
 	ZEDBSD_CROSS_TRIPLE='$(ZEDBSD_CROSS_TRIPLE)' ZEDBSD_CROSS_SYSROOT='$(ZEDBSD_CROSS_SYSROOT)' \
@@ -274,6 +285,7 @@ $(COOKIE_EXTRACT):
 	@mkdir -p '$(WRKDIR)'
 	@PATH="$(ZPORTS_PATH)" sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
 		'$(WRKDIRPREFIX)/$(ARCH)/.bootstrap' $(DISTFILES)
+	@sh '$(SCRIPTSDIR)/epoch.sh' '$(WRKDIR)' '$(WRKSRC)'
 	@touch '$@'
 
 patch: $(COOKIE_PATCH)
@@ -380,11 +392,12 @@ reinstall:
 # again only when the stage (or +META) is newer, so that make package and make
 # upload do not rebuild a package already made.  Its bytes depend on the
 # stage alone (not on the date, the builder or the order of a directory):
-# every member's time is SOURCE_DATE_EPOCH (default 1; the standard variable
-# of reproducible builds, seconds since the epoch), the owner is root, and the
+# every member's time is SOURCE_DATE_EPOCH (the standard variable of
+# reproducible builds, seconds since the epoch; when it is not set, the time of
+# the newest file of the source archive, which Mk/scripts/epoch.sh writes at
+# the extraction, or 1 for a port with no source), the owner is root, and the
 # stage and the package are made under umask 022 so that the modes of what
 # the install creates are the same for every builder.
-SOURCE_DATE_EPOCH ?= 1
 PKGFILE := $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz
 
 package: $(PKGFILE)
@@ -392,8 +405,8 @@ package: $(PKGFILE)
 $(PKGFILE): $(COOKIE_STAGE) $(STAGE_META)
 	@echo "===> Packaging $(PKGNAME)"
 	@umask 022 && mkdir -p '$(PACKAGES)/$(ARCH)'
-	@umask 022 && SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
-		'$(PAX)' '$(GZIP)' '$(PKGFILE)' \
+	@umask 022 && env $(if $(SOURCE_DATE_EPOCH),SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)') sh '$(SCRIPTSDIR)/package.sh' \
+		'$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' '$(PAX)' '$(GZIP)' '$(PKGFILE)' '$(WRKDIR)/.source-date-epoch' \
 		|| { echo "$(PKGORIGIN): package failed" >&2; exit 1; }
 
 # Put the package and its SHA-256 in the release bucket and update the

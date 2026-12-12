@@ -31,25 +31,16 @@ MASTER_SITES = https://github.com/Kitware/CMake/releases/download/v$(DISTVERSION
 
 CROSS_BUILD = only
 
-USES = cmake
+USES = cmake cxx
 LIB_DEPENDS = lib/libz.so.1:archivers/zlib lib/libbz2.so.1.0:archivers/bzip2 \
-	lib/liblzma.so.5:archivers/xz lib/libc++.so.1:devel/libcxx
+	lib/liblzma.so.5:archivers/xz
 
-# What the driver of the cross toolchain does not do by itself: find the
-# C++ headers and the runtime of devel/libcxx, which are in the directory of
-# the libraries the build is given, and link them (in LDFLAGS, which CMake
-# takes into every link, its own tests of the compiler too; the linker does
-# not care about the order of shared libraries).  (On zedBSD the
-# configuration file of clang++ does this.)
-CXXDEPS = $(CROSS_DEPENDS_ROOT)$(LOCALBASE)
-LDFLAGS = -lc++ -lc++abi -lunwind
 CMAKE_ARGS = -DBUILD_TESTING=OFF -DBUILD_CursesDialog=OFF -DBUILD_QtDialog=OFF \
 	-DCMAKE_USE_OPENSSL=OFF \
 	-DCMAKE_USE_SYSTEM_LIBRARY_ZLIB=ON \
 	-DCMAKE_USE_SYSTEM_LIBRARY_BZIP2=ON \
 	-DCMAKE_USE_SYSTEM_LIBRARY_LIBLZMA=ON \
-	-DCMAKE_DOC_DIR=share/doc/cmake \
-	-DCMAKE_CXX_FLAGS='-isystem $(CXXDEPS)/include/c++/v1'
+	-DCMAKE_DOC_DIR=share/doc/cmake
 
 include ../../Mk/port.mk
 
