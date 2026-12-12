@@ -234,11 +234,18 @@ upload_fetch() {
 }
 
 # fetch exits non-zero for a status other than 2xx, so the status is read
-# from the head it writes.
+# from the head it writes.  A 404 (no index yet) is expected, and fetch
+# complains of it on stderr: that is kept in a file and shown only for an
+# unexpected status or no status at all.
 index_get_fetch() {
 	: > "$3"
-	run_fetch -q -A s3:auto -D "$2" -o "$3" "$endpoint/$R2_BUCKET/$1" > /dev/null || true
+	run_fetch -q -A s3:auto -D "$2" -o "$3" "$endpoint/$R2_BUCKET/$1" \
+		> /dev/null 2> "$tmp/get.err" || true
 	status=$(head_status "$2")
+	case $status in
+	200 | 404) ;;
+	*) cat "$tmp/get.err" >&2 ;;
+	esac
 	[ -n "$status" ] || die "cannot read $1"
 }
 

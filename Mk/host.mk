@@ -78,7 +78,7 @@ endif
 # it) from the first word of the triple.
 ZPORTS_CROSS_CPU := $(firstword $(subst -, ,$(ZEDBSD_CROSS_TRIPLE)))
 ZPORTS_ARCH_x86_64 := x86_64
-ZPORTS_ARCH_aarch64 := arm64
+ZPORTS_ARCH_aarch64 := aarch64
 ZPORTS_ARCH_riscv64 := riscv64
 ifeq ($(ZPORTS_ARCH_$(ZPORTS_CROSS_CPU)),)
 $(error no ARCH for the triple $(ZEDBSD_CROSS_TRIPLE) (x86_64, aarch64 and riscv64 are known))

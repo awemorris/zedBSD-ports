@@ -184,7 +184,7 @@ base make of zedBSD does not read `Mk/host.mk`.
 | Variable | Meaning |
 | --- | --- |
 | `ZEDBSD_CROSS_ENV` | The environment file, read by the shell (`.`): `CC CXX LD AR RANLIB NM OBJCOPY OBJDUMP STRIP READELF` and `ZEDBSD_CROSS_TRIPLE ZEDBSD_CROSS_SYSROOT ZEDBSD_CROSS_CMAKE_TOOLCHAIN ZEDBSD_CROSS_AUTOCONF_CACHE`.  A name given on the make command line wins over the file. |
-| `ZEDBSD_CROSS_TRIPLE` | `x86_64-unknown-zedbsd`, `aarch64-...` or `riscv64-...`: the target, and `ARCH` (`x86_64`, `arm64`, `riscv64`; the directory of `packages/`) from its first word. |
+| `ZEDBSD_CROSS_TRIPLE` | `x86_64-unknown-zedbsd`, `aarch64-...` or `riscv64-...`: the target, and `ARCH` (`x86_64`, `aarch64`, `riscv64`, as `uname -m` prints on the target; the directory of `packages/`) from its first word. |
 | `CROSS_DEPENDS_ROOT` | Where the libraries a port needs for zedBSD are installed (default `WRKDIRPREFIX/ARCH/localbase`; the files are under `LOCALBASE` in it). |
 | `ABI` | What a package says it was built for (`abi` in `+META`, and in the INDEX).  In a cross build the default is `zedbsd:` and the major number of the target's release (the `VERSION` of the zedBSD tree's top Makefile, the tree being the path before `/build/` in `ZEDBSD_CROSS_SYSROOT`), not of the host's `uname -r`; if the tree cannot be found the build stops and asks for `ABI=zedbsd:N`. |
 | `CC_FOR_BUILD` | The host's compiler (default `cc`), for a port that builds a tool for itself. |
