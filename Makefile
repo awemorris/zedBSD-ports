@@ -85,9 +85,10 @@ UPLOAD_DRY_RUN ?= no
 
 ifndef ZPORTS_SETTINGS_ONLY
 
-# Every port: a directory GENRE/NAME with a Makefile.
-PORT_ORIGINS := $(sort $(patsubst $(PORTSDIR)/%/Makefile,%,\
-	$(wildcard $(PORTSDIR)/*/*/Makefile)))
+# Every port: a directory GENRE/NAME with a Makefile.  attic/ holds recipes
+# kept as references; they are not ports and nothing builds them.
+PORT_ORIGINS := $(sort $(filter-out attic/%,$(patsubst $(PORTSDIR)/%/Makefile,%,\
+	$(wildcard $(PORTSDIR)/*/*/Makefile))))
 
 .PHONY: all list index fetch-all checksum-all clean-all
 
