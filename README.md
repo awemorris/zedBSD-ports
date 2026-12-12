@@ -43,6 +43,19 @@ compressed with `gzip -9` (the `GZIP` setting) whose first two members are
 the file), followed by the stage's files under `PREFIX`.  `PACKAGES` moves
 the directory.
 
+The package is a file target of the stage: `make package` and `make upload`
+do not make it again while it is newer than the stage cookie (a new `make
+stage`, or `make clean`, makes a new one).  The same stage gives the same
+bytes: every member's time is `SOURCE_DATE_EPOCH` (default 1: the time of
+every file in the stage is set to it just before archiving, which nothing in
+the install reads back), gzip runs with `-n`, the owner is root (numeric) and
+the members are in name order, `+META` and `+MANIFEST` first.  The base
+system's `pax` takes no owner or order option, so a package made on zedBSD
+carries the builder's owner and the file system's directory order; a cross
+build (the host's tar, `Mk/scripts/hostpax.sh`) does not.  The modes of the
+stage's directories come from the builder's umask, so builders with other
+umasks make other bytes.
+
 `+META` is a list of `key=value` lines (`Mk/scripts/meta.sh`):
 
 ```

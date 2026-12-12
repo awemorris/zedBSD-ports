@@ -53,7 +53,9 @@
 # PACKAGES/ARCH/PKGNAME.tar.gz from the stage: +META (the description:
 # name, version, origin, arch, abi, prefix, comment, www, license, depends,
 # flatsize; Mk/scripts/meta.sh) and +MANIFEST first, then the stage's
-# files.  upload puts it in the release bucket (Mk/scripts/upload.sh,
+# files; it is a file, made again only when the stage is newer, and the
+# same stage gives the same bytes (SOURCE_DATE_EPOCH, default 1, is the time
+# of every member).  upload puts it in the release bucket (Mk/scripts/upload.sh,
 # which says what it reads from the environment).  ABI (default
 # zedbsd:MAJOR of uname -r) is what a package says it was built for.
 # install writes the record /var/pkg/db/NAME (PKG_DBDIR: +META +MANIFEST
@@ -341,14 +343,16 @@ $(COOKIE_STAGE): $(COOKIE_BUILD)
 		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
 	@touch '$@'
 
-# The package's description (+META), made from the stage.  It is made
-# again by each package and install; the name of each port needed is
-# asked of that port (show-portname).
+# The package's description (+META), made from the stage.  It is a file: made
+# again when the stage is, or when the port's Makefile changes (the comment,
+# the dependencies); the name of each port needed is asked of that port
+# (show-portname).
 ABI ?= zedbsd:$(shell uname -r | sed 's/\..*//')
 META_MAKE := $(MAKE)
 STAGE_META := $(WRKDIR)/+META
 
-meta: $(COOKIE_STAGE)
+meta: $(STAGE_META)
+$(STAGE_META): $(COOKIE_STAGE) $(MASTERDIR)/Makefile
 	@sh '$(SCRIPTSDIR)/meta.sh' '$(STAGE_META)' '$(STAGEDIR)' '$(PORTSDIR)' '$(META_MAKE)' \
 		'$(PORTNAME)' '$(PKGNAME)' '$(PKGORIGIN)' '$(ARCH)' '$(ABI)' '$(PREFIX)' \
 		'$(COMMENT)' '$(WWW)' '$(LICENSE)' $(LIB_DEPENDS) $(RUN_DEPENDS)
@@ -369,20 +373,30 @@ reinstall:
 	@$(MAKE) install
 
 # A package: the stage with +META and +MANIFEST first, as a
-# gzip-compressed ustar file (Mk/scripts/package.sh).
-package: meta
+# gzip-compressed ustar file (Mk/scripts/package.sh).  It is a file, made
+# again only when the stage (or +META) is newer, so that make package and make
+# upload do not rebuild a package already made.  Its bytes depend on the
+# stage alone (not on the date, the builder or the order of a directory):
+# every member's time is SOURCE_DATE_EPOCH (default 1; the standard variable
+# of reproducible builds, seconds since the epoch) and the owner is root.
+SOURCE_DATE_EPOCH ?= 1
+PKGFILE := $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz
+
+package: $(PKGFILE)
+	@echo "===> $(PKGFILE)"
+$(PKGFILE): $(COOKIE_STAGE) $(STAGE_META)
+	@echo "===> Packaging $(PKGNAME)"
 	@mkdir -p '$(PACKAGES)/$(ARCH)'
-	@sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
-		'$(PAX)' '$(GZIP)' '$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz' \
+	@SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
+		'$(PAX)' '$(GZIP)' '$(PKGFILE)' \
 		|| { echo "$(PKGORIGIN): package failed" >&2; exit 1; }
-	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz"
 
 # Put the package and its SHA-256 in the release bucket and update the
 # index there.  This publishes them: see Mk/scripts/upload.sh for the
 # environment it needs.
 upload: package
 	@UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' FETCH='$(FETCH)' sh '$(SCRIPTSDIR)/upload.sh' \
-		'$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz' \
+		'$(PKGFILE)' \
 		'packages/$(ARCH)/$(PKGNAME).tar.gz' '$(SHA256)' '$(UPLOAD_TOOL)' '$(STAGE_META)'
 
 clean:
