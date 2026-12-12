@@ -79,6 +79,14 @@ GZIP ?= gzip
 UPLOAD_TOOL ?= auto
 UPLOAD_DRY_RUN ?= no
 
+# make publish (on the build host, see Mk/scripts/publish.sh): the zedBSD
+# tree whose cross toolchain builds the packages, its platform (the name of
+# `make PLATFORM=` there; x86_64 for ARCH x86_64, required for another
+# ARCH), and yes to only print the ports that would be published.
+ZEDBSD_TREE ?= /home/awe/zedBSD
+ZEDBSD_PLATFORM ?=
+PUBLISH_DRY_RUN ?= no
+
 ################################################
 # The targets of the whole tree
 ################################################
@@ -90,7 +98,7 @@ ifndef ZPORTS_SETTINGS_ONLY
 PORT_ORIGINS := $(sort $(filter-out attic/%,$(patsubst $(PORTSDIR)/%/Makefile,%,\
 	$(wildcard $(PORTSDIR)/*/*/Makefile))))
 
-.PHONY: all list index fetch-all checksum-all clean-all
+.PHONY: all list index fetch-all checksum-all clean-all publish
 
 all: list
 
@@ -109,5 +117,14 @@ fetch-all checksum-all clean-all:
 	@for origin in $(PORT_ORIGINS); do \
 		$(MAKE) -C "$(PORTSDIR)/$$origin" $(patsubst %-all,%,$@) || exit 1; \
 	done
+
+# Build the ports that changed since the last publish for ARCH, cross for
+# zedBSD, and upload their packages (Mk/scripts/publish.sh).  This
+# publishes: the credentials are in the environment (R2_*).
+publish:
+	@PORTSDIR='$(PORTSDIR)' MAKE='$(MAKE)' ARCH='$(ARCH)' \
+		ZEDBSD_TREE='$(ZEDBSD_TREE)' ZEDBSD_PLATFORM='$(ZEDBSD_PLATFORM)' \
+		ZEDBSD_CROSS_ENV='$(ZEDBSD_CROSS_ENV)' PUBLISH_DRY_RUN='$(PUBLISH_DRY_RUN)' \
+		UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' sh '$(PORTSDIR)/Mk/scripts/publish.sh'
 
 endif
