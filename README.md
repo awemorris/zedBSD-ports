@@ -12,6 +12,17 @@ The tree is built on zedBSD itself, with the make of the base system
 depends on `devel/gmake`.  The ports can also be built on another system for
 zedBSD (see Cross building, last).
 
+The base system has no compiler.  Install one before building on zedBSD:
+
+```
+su -c 'pkg install clang'   # or: sudo pkg install clang
+```
+
+This installs `lang/clang` (`cc`, `c++`, `clang`, `clang++`, `ld`) and its
+C++ library `devel/libcxx` under `/usr/local`; the C headers, the C start
+files and the compiler runtime library come with the base system's
+development files (`/usr/include`, `/usr/lib`).
+
 The settings every port shares are at the top of `Makefile`; override them
 on the command line (`make PREFIX=/opt`), in the environment, or in
 `local.mk` beside it (not kept in git).  The rules are in `Mk/port.mk`, the
