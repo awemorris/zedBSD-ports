@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
 # usage: meta.sh OUTPUT STAGEDIR PORTSDIR MAKE NAME PKGNAME ORIGIN ARCH ABI
-#                PREFIX COMMENT WWW LICENSE [FILE:ORIGIN...]
+#                ABIINCLUDE PREFIX COMMENT WWW LICENSE [FILE:ORIGIN...]
 #
 # +META is a list of key=value lines, one key per line, in this order:
 #
@@ -13,6 +13,13 @@
 #	origin     GENRE/NAME of the port
 #	arch       the machine the package is made for (uname -m)
 #	abi        zedbsd:MAJOR, the major number of the system's release
+#	base-abi   N, the base ABI version of the system the package was built
+#	           against: KERN_ABI_VERSION in uapi/abi.h (or sys/abi.h) under
+#	           ABIINCLUDE (the sysroot's usr/include; the system's own in a
+#	           native build).  The key is left out when neither file exists;
+#	           a file whose value is not a positive integer stops the build.  The
+#	           package manager refuses a package whose base-abi is greater
+#	           than the base's own (unless forced).
 #	prefix     where the files are installed
 #	comment    one line about the port
 #	www        its home
@@ -28,11 +35,37 @@ set -eu
 output=$1 stagedir=$2 portsdir=$3 make=$4 name=$5 pkgname=$6 origin=$7
 arch=$8 abi=$9
 shift 9
+abiinclude=$1
+shift
 prefix=$1 comment=$2 www=$3 license=$4
 shift 4
 
 newline='
 '
+
+# The base ABI version, or nothing when there is no header.  The value is
+# defined in uapi/abi.h; sys/abi.h includes it (an older sysroot defines it in
+# sys/abi.h itself).  The first of the files that defines it is read.
+base_abi=
+found=
+if [ -n "$abiinclude" ]; then
+	for header in "$abiinclude/uapi/abi.h" "$abiinclude/sys/abi.h"; do
+		[ -f "$header" ] || continue
+		found=$header
+		grep -q '^#[ 	]*define[ 	][ 	]*KERN_ABI_VERSION\([ 	]\|$\)' "$header" || continue
+		base_abi=$(sed -n 's/^#[ 	]*define[ 	][ 	]*KERN_ABI_VERSION[ 	][ 	]*\([0-9][0-9]*\)[ 	]*\(\/\*.*\)\{0,1\}$/\1/p' \
+			"$header")
+		found=$header
+		break
+	done
+	if [ -n "$found" ]; then
+		case $base_abi in
+		"" | *"$newline"* | 0 | 0[0-9]*)
+			echo "meta: $origin: $found: KERN_ABI_VERSION is not a positive integer (or is not defined)" >&2
+			exit 1 ;;
+		esac
+	fi
+fi
 
 put() {
 	case $2 in
@@ -78,6 +111,7 @@ version=${pkgname#"$name"-}
 	put origin "$origin"
 	put arch "$arch"
 	put abi "$abi"
+	[ -z "$base_abi" ] || put base-abi "$base_abi"
 	put prefix "$prefix"
 	put comment "$comment"
 	put www "$www"

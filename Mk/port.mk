@@ -347,13 +347,17 @@ $(COOKIE_STAGE): $(COOKIE_BUILD)
 # the dependencies); the name of each port needed is asked of that port
 # (show-portname).
 ABI ?= zedbsd:$(shell uname -r | sed 's/\..*//')
+# The include directory that holds the base ABI version (KERN_ABI_VERSION,
+# in uapi/abi.h and sys/abi.h) of the system the package is built against:
+# the target's sysroot in a cross build, the system's own otherwise.
+BASE_ABI_INCLUDE ?= $(if $(ZPORTS_CROSS),$(ZEDBSD_CROSS_SYSROOT))/usr/include
 META_MAKE := $(MAKE)
 STAGE_META := $(WRKDIR)/+META
 
 meta: $(STAGE_META)
 $(STAGE_META): $(COOKIE_STAGE) $(MASTERDIR)/Makefile
 	@sh '$(SCRIPTSDIR)/meta.sh' '$(STAGE_META)' '$(STAGEDIR)' '$(PORTSDIR)' '$(META_MAKE)' \
-		'$(PORTNAME)' '$(PKGNAME)' '$(PKGORIGIN)' '$(ARCH)' '$(ABI)' '$(PREFIX)' \
+		'$(PORTNAME)' '$(PKGNAME)' '$(PKGORIGIN)' '$(ARCH)' '$(ABI)' '$(BASE_ABI_INCLUDE)' '$(PREFIX)' \
 		'$(COMMENT)' '$(WWW)' '$(LICENSE)' $(LIB_DEPENDS) $(RUN_DEPENDS)
 
 # Written to the record DESTDIR/PKG_DBDIR/NAME (Mk/scripts/install.sh).

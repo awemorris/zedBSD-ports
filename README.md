@@ -79,6 +79,7 @@ version=1.3.2
 origin=archivers/zlib
 arch=x86_64
 abi=zedbsd:1
+base-abi=2
 prefix=/usr/local
 comment=Lossless data-compression library
 www=https://zlib.net/
@@ -90,7 +91,17 @@ flatsize=26
 `version` is `DISTVERSION`, then `_REVISION` when `PORTREVISION` is not 0.
 `abi` is `zedbsd:` and the major number of the release (`uname -r`); the
 `ABI` setting overrides it.  In a cross build it is the target's release,
-not the host's (see Cross building).  `depends` holds the names of the ports in
+not the host's (see Cross building).  `base-abi` is the base ABI version of
+the system the package was built against: the value of `KERN_ABI_VERSION` in
+`uapi/abi.h` (or, in a sysroot that defines it there, `sys/abi.h`) under
+`usr/include` of the build's sysroot (`ZEDBSD_CROSS_SYSROOT` in a cross
+build, `/` in a native one; `BASE_ABI_INCLUDE` overrides the include
+directory).  It
+is a positive integer that the base raises when it changes an interface a
+built program can need.  The key is left out when neither file exists,
+and the build stops when the file holds no positive integer.  `pkg` refuses
+to install a package whose `base-abi` is greater than the base's own, unless
+it is forced with `-f`; a package without the key is accepted.  `depends` holds the names of the ports in
 `LIB_DEPENDS` and `RUN_DEPENDS`, separated by spaces (each port is asked its
 name with `make show-portname`).  `flatsize` is the bytes of the regular
 files under `PREFIX`.  `+MANIFEST` lists the files with their modes and
