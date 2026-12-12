@@ -2,3 +2,7 @@ SHA256 (chromium-158.0.8127.65.tar.xz) = 0a208cde0fa39eb26fbbe62fa0c77bc2421869a
 SIZE (chromium-158.0.8127.65.tar.xz) = 4245264080
 SHA256 (zedbsd-chromium-158.0.8127.65-zedbsd1-x86_64-r1.tar.gz) = 2a395fadf981175c37ecdb8497fbc2975357562258d94b3d6b0e705c3b444317
 SIZE (zedbsd-chromium-158.0.8127.65-zedbsd1-x86_64-r1.tar.gz) = 170127718
+SHA256 (zedbsd-chromium-158.0.8127.65-zedbsd1-arm64.tar.gz) = 521a1985cf6a3d8667013cab9323277e16dc327005d1694ea1ffa52c38b358ce
+SIZE (zedbsd-chromium-158.0.8127.65-zedbsd1-arm64.tar.gz) = 160158461
+SHA256 (zedbsd-chromium-158.0.8127.65-zedbsd1-riscv64.tar.gz) = 3e6d03e34a1898ab5bd5710e88c6c20786240a83df5d18c6a4899fe0e72a8228
+SIZE (zedbsd-chromium-158.0.8127.65-zedbsd1-riscv64.tar.gz) = 161522039

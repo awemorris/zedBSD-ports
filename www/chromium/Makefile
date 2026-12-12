@@ -14,7 +14,7 @@
 # Two ways give the same package, chosen by CHROMIUM_FROM_CACHE:
 #
 #   yes (default)  The tree built before, kept in the release bucket as
-#                  zedbsd-chromium-VERSION-PATCHLEVEL-ARCH.tar.gz, is the
+#                  zedbsd-chromium-VERSION-PATCHLEVEL-ARCH-rN.tar.gz, is the
 #                  only distfile (about 160 MiB).  It holds stage/usr/lib/chromium,
 #                  made for /usr/lib, which the stage moves to PREFIX/lib, and
 #                  src/LICENSE.  Nothing is built and no patch is applied
@@ -55,16 +55,29 @@ WWW = https://www.chromium.org/
 LICENSE = BSD-3-Clause AND LGPL-2.1-or-later AND MPL-2.0 AND Apache-2.0 AND MIT AND ISC AND Zlib AND OFL-1.1
 LICENSE_FILE = LICENSE
 
-ONLY_FOR_ARCHS = x86_64
+ONLY_FOR_ARCHS = x86_64 aarch64 riscv64
 
 # The patches' level: the cache asset is made from this tree and these
 # patches.  Raise it when a patch changes (and PORTREVISION too).
 CHROMIUM_PATCH_LEVEL = zedbsd1
 CHROMIUM_FROM_CACHE ?= yes
 
-# The cache holds one tree for each architecture and revision, named by them.
-CHROMIUM_CACHE_REV = 1
-CHROMIUM_CACHE_DISTFILE = zedbsd-chromium-$(DISTVERSION)-$(CHROMIUM_PATCH_LEVEL)-$(ARCH)-r$(CHROMIUM_CACHE_REV).tar.gz
+# The cache holds one tree for each architecture, named by the zedBSD tree's
+# word for it (ARCHITECTURE: x86_64, arm64, riscv64), which is not ARCH's
+# (aarch64 is arm64 there), and by a revision.  The x86_64 cache has its
+# revision in the name; the arm64 and riscv64 caches are, for now, only under
+# the older names without one (a revision that is empty leaves out "-rN"),
+# which the next upload of them replaces: distinfo is checked against the
+# bytes of the day, so give them a revision and a distinfo line the same day.
+CHROMIUM_CACHE_ARCH_x86_64 = x86_64
+CHROMIUM_CACHE_ARCH_aarch64 = arm64
+CHROMIUM_CACHE_ARCH_riscv64 = riscv64
+CHROMIUM_CACHE_REV_x86_64 = 1
+CHROMIUM_CACHE_REV_aarch64 =
+CHROMIUM_CACHE_REV_riscv64 =
+CHROMIUM_CACHE_ARCH = $(CHROMIUM_CACHE_ARCH_$(ARCH))
+CHROMIUM_CACHE_REV = $(CHROMIUM_CACHE_REV_$(ARCH))
+CHROMIUM_CACHE_DISTFILE = zedbsd-chromium-$(DISTVERSION)-$(CHROMIUM_PATCH_LEVEL)-$(CHROMIUM_CACHE_ARCH)$(if $(CHROMIUM_CACHE_REV),-r$(CHROMIUM_CACHE_REV)).tar.gz
 CHROMIUM_SOURCE_DISTFILE = chromium-$(DISTVERSION).tar.xz
 
 ifeq ($(CHROMIUM_FROM_CACHE),yes)
