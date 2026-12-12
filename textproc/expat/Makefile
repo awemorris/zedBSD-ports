@@ -25,11 +25,6 @@ GNU_CONFIGURE = yes
 CONFIGURE_ARGS = --without-docbook --without-examples --without-tests \
 	--disable-symbol-versioning
 
-# libtool does not know how to check what a library links to on zedBSD, and
-# without this it drops the libraries a library needs from its NEEDED entries
-# and builds no shared library at all when it is given -no-undefined.
-CONFIGURE_ENV = lt_cv_deplibs_check_method=pass_all
-
 # libtool's archives describe a static link, which the ports do not make.
 STAGE_REMOVE = lib/*.la
 

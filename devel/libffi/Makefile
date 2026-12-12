@@ -28,10 +28,6 @@ GNU_CONFIGURE = yes
 CONFIGURE_ARGS = --disable-symvers --disable-docs --disable-multi-os-directory \
 	--disable-exec-static-tramp
 
-# libtool cannot check what a library of the target links to when it is
-# not run on the target.
-CONFIGURE_ENV = lt_cv_deplibs_check_method=pass_all
-
 # libtool's archives describe a static link, which the ports do not make.
 STAGE_REMOVE = lib/*.la
 
