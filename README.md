@@ -86,7 +86,8 @@ directory `/var/db/zports` is neither read nor written.
 `make upload` makes the package and puts it in the release bucket under
 `packages/ARCH/NAME-VERSION.tar.gz`, with `NAME-VERSION.tar.gz.sha256` (the
 digest and the name, as `sha256sum` writes them) beside it.  It is done by
-`Mk/scripts/upload.sh` with curl 7.75 or later (`--aws-sigv4`).
+`Mk/scripts/upload.sh`, with curl 7.75 or later (`--aws-sigv4`) or, on zedBSD,
+the base system's `fetch` (`-T` sends the file, `-A s3` signs the request).
 
 The environment:
 
@@ -96,12 +97,15 @@ The environment:
 | `R2_ENDPOINT` | The S3 endpoint of the account (default: the release account's). |
 | `R2_BUCKET` | The bucket (default `zedbsd-releases`). |
 | `R2_PUBLIC_URL` | Only used to print the URL the file will have. |
-| `UPLOAD_TOOL` | `auto` (default), `curl` or `fetch`. |
+| `UPLOAD_TOOL` | `auto` (default), `curl` or `fetch`.  `auto` uses the base `fetch` on zedBSD when it can send a file, and curl otherwise. |
+| `FETCH` | The `fetch` command (default `fetch`), for the `fetch` tool. |
 | `UPLOAD_DRY_RUN` | `yes` prints what would be uploaded and runs no network command. |
 
-The secret key is not put on a command line: it is written to a temporary
-file readable only by its owner, which curl reads and which is removed when
-the script ends.
+The secret key is not put on a command line.  For curl it is written to a
+temporary file readable only by its owner, which curl reads and which is
+removed when the script ends.  For `fetch` it is set as `AWS_SECRET_ACCESS_KEY`
+(with `AWS_ACCESS_KEY_ID`) in the environment of that one process, which is
+where `fetch` reads it.
 
 Uploading to the real bucket publishes the package.  Try `make upload
 UPLOAD_DRY_RUN=yes` first; to try the upload itself, point `R2_ENDPOINT` at
@@ -110,8 +114,7 @@ a server of your own.
 A system other than the one a package was built for cannot use it: the
 directory under `packages/` is the machine name (`uname -m`).
 
-On zedBSD itself, `make upload` works if curl is installed.  The base
-`fetch` cannot yet send a file (PUT), so without curl the upload stops with
-a message; use a host that has curl, with the `packages/` directory copied
-to it, and run `sh Mk/scripts/upload.sh FILE KEY "sha256sum" auto`.
+On zedBSD itself, `make upload` uses the base `fetch`, so nothing needs to be
+installed.  The signature carries the time of the request: if the system's
+clock is more than a few minutes off, the store refuses it with status 403.
 On a system whose `cksum` has no `-a sha256` (a host), give `SHA256=sha256sum`.

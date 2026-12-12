@@ -8,7 +8,10 @@
 # FILE.sha256 ("<hex>  <name>", the format of sha256sum) beside it, at
 # KEY.sha256.  SHA256 is the command that prints a file's SHA-256 (the
 # digest is its first field, or the last of "SHA256 (file) = <hex>").
-# TOOL is auto, curl or fetch.
+# TOOL is auto, curl or fetch.  curl is used from 7.75 (--aws-sigv4); fetch is
+# the base system's (zedBSD), which sends a file with -T and signs it with
+# -A s3.  auto prefers the base fetch on zedBSD when it can send a file,
+# and curl everywhere else.
 #
 # The environment:
 #
@@ -17,18 +20,22 @@
 #                    account's)
 #   R2_BUCKET        the bucket (default zedbsd-releases)
 #   R2_PUBLIC_URL    only to print the URL the file will have
+#   FETCH            the fetch command (default fetch), for the fetch tool
 #   UPLOAD_DRY_RUN   yes: print what would be uploaded and run no network
 #                    command (the credentials are not needed then)
 #
-# The secret key is kept off every command line: it is written to a
-# configuration file (mode 600) that curl reads with -K, and the file is
-# removed when the script ends.  This script never prints it.
+# The secret key is kept off every command line.  For curl it is written to
+# a configuration file (mode 600) that curl reads with -K, and the file is
+# removed when the script ends.  For fetch it is put in the environment of
+# the one fetch process (AWS_SECRET_ACCESS_KEY), which is read only by that
+# process and its owner.  This script never prints it.
 set -eu
 file=$1 key=$2 sha256=$3 tool=${4:-auto}
 
 : "${R2_ENDPOINT:=https://feed805b419c4c174a5118a4df81e2b6.r2.cloudflarestorage.com}"
 : "${R2_BUCKET:=zedbsd-releases}"
 : "${R2_PUBLIC_URL:=}"
+: "${FETCH:=fetch}"
 : "${UPLOAD_DRY_RUN:=no}"
 endpoint=${R2_ENDPOINT%/}
 
@@ -81,14 +88,26 @@ curl_ok() {
 	[ "$1" -gt 7 ] || { [ "$1" -eq 7 ] && [ "$2" -ge 75 ]; }
 }
 
+# Whether the fetch command can send a file: its usage text names -T.
+fetch_ok() {
+	command -v ${FETCH%% *} > /dev/null 2>&1 || return 1
+	text=$($FETCH 2>&1 < /dev/null || true)
+	case $text in
+	*"-T file"*) return 0 ;;
+	esac
+	return 1
+}
+
 # Which tool puts the files.
 select_tool() {
 	case $tool in
 	auto)
-		if curl_ok; then
+		if [ "$(uname -s)" = zedBSD ] && fetch_ok; then
+			echo fetch
+		elif curl_ok; then
 			echo curl
 		elif [ "$(uname -s)" = zedBSD ]; then
-			echo fetch
+			die "this system's fetch cannot send a file, and curl 7.75 or later is not installed"
 		else
 			die "curl 7.75 or later is needed"
 		fi
@@ -98,6 +117,7 @@ select_tool() {
 		echo curl
 		;;
 	fetch)
+		fetch_ok || die "$FETCH cannot send a file (no -T); use a newer fetch or curl"
 		echo fetch
 		;;
 	*)
@@ -112,9 +132,18 @@ upload_curl() {
 		-K "$cfg" -T "$1" "$endpoint/$R2_BUCKET/$2"
 }
 
-# The base fetch has no PUT yet; this is where a fetch path goes.
+# fetch reads the credentials from its environment only.  They are assigned
+# in a subshell by the shell, so they are never in an argument list (an
+# "env NAME=value" would show them to ps).  The region of an R2 bucket is
+# auto.
 upload_fetch() {
-	die "native upload needs fetch with PUT (not yet in the base system); use a host with curl"
+	(
+		AWS_ACCESS_KEY_ID=$R2_ACCESS_KEY_ID
+		AWS_SECRET_ACCESS_KEY=$R2_SECRET_ACCESS_KEY
+		export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+		unset AWS_SESSION_TOKEN
+		exec $FETCH -q -T "$1" -A s3:auto "$endpoint/$R2_BUCKET/$2"
+	)
 }
 
 if [ "$UPLOAD_DRY_RUN" != yes ]; then
@@ -138,22 +167,20 @@ if [ "$UPLOAD_DRY_RUN" = yes ]; then
 	exit 0
 fi
 
-if [ "$use" = fetch ]; then
-	upload_fetch "$file" "$key"
-fi
-
 # The credentials go to curl in a file, not in its arguments.
-case $R2_ACCESS_KEY_ID$R2_SECRET_ACCESS_KEY in
-*[\"\\]* | *'
+if [ "$use" = curl ]; then
+	case $R2_ACCESS_KEY_ID$R2_SECRET_ACCESS_KEY in
+	*[\"\\]* | *'
 '*) die "the credentials hold a quote, a backslash or a newline" ;;
-esac
-cfg=$(mktemp "${TMPDIR:-/tmp}/zports-upload.XXXXXX") || die "cannot make a temporary file"
-printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" > "$cfg"
+	esac
+	cfg=$(mktemp "${TMPDIR:-/tmp}/zports-upload.XXXXXX") || die "cannot make a temporary file"
+	printf 'user = "%s:%s"\n' "$R2_ACCESS_KEY_ID" "$R2_SECRET_ACCESS_KEY" > "$cfg"
+fi
 
 sumfile="$file.sha256"
 printf '%s\n' "$sumline" > "$sumfile.tmp"
 mv "$sumfile.tmp" "$sumfile"
 
-upload_curl "$file" "$key"
-upload_curl "$sumfile" "$key.sha256"
+upload_$use "$file" "$key"
+upload_$use "$sumfile" "$key.sha256"
 echo "===> Uploaded $key"
