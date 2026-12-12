@@ -197,7 +197,7 @@ for origin in $selected; do
 	else
 		reason=$(printf '%s\n' "$out" | sed -n '/^make[:[]/d;p' | sed -n '1p')
 		skipped="$skipped
-$origin ($reason)"
+$origin (${reason:-cannot be built for $arch})"
 	fi
 done
 runnable=${runnable# }

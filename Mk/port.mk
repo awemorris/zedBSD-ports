@@ -70,7 +70,7 @@
 #
 # Cross building (Mk/host.mk, run by the host's GNU make): with
 #
-#	make ZEDBSD_CROSS_ENV=BUILD/packages/toolchain/environment.sh
+#	make ZEDBSD_CROSS_ENV=<zedBSD tree>/build/<platform>/cross/environment.sh
 #
 # (the file the zedBSD tree writes; or ZEDBSD_CROSS_TRIPLE and the compilers
 # in the environment, as that file leaves them once sourced) the port is

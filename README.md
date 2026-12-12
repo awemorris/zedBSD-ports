@@ -33,7 +33,7 @@ install uninstall (deinstall) reinstall package upload clean distclean
 describe depends`.  `make` with no target goes up to `stage`.
 
 The targets of the whole tree, run in the top directory: `list`, `index`,
-`fetch-all`, `checksum-all`, `clean-all`.
+`fetch-all`, `checksum-all`, `clean-all`, and `publish` (see Publishing, last).
 
 ## Packages and upload
 
@@ -184,15 +184,22 @@ curl, tar, gzip and sha256sum) for zedBSD, with the toolchain that the zedBSD
 tree makes for its own cross builds.  Nothing changes unless it is asked for:
 without the variables below a port builds natively, as described above.
 
+In the zedBSD tree, `make PLATFORM=x86_64 cross-env` writes the environment
+file (and the wrappers, the CMake and Meson files it names) in
+`build/x86_64/cross/`; the toolchain (`make PLATFORM=x86_64 toolchain-cached`)
+and the sysroot (`make PLATFORM=x86_64 sysroot`) are made first, as needed
+(`cross-env` itself needs the sysroot).  Then, in the ports:
+
 ```
 cd archivers/xz
-make ZEDBSD_CROSS_ENV=/path/to/zedBSD/build/x86_64/packages/toolchain/environment.sh package
+make ZEDBSD_CROSS_ENV=<zedBSD tree>/build/x86_64/cross/environment.sh package
 ```
 
 writes `packages/x86_64/xz-VERSION.tar.gz` from a work tree under
 `work/x86_64/`.  The file `environment.sh` is the one the zedBSD tree writes in
-`BUILD/packages/toolchain/`; the same variable may be in the environment or in
-`local.mk`.  A cross build may also be selected by `ZEDBSD_CROSS_TRIPLE`
+`build/<platform>/cross/` (older trees wrote it in
+`build/<platform>/packages/toolchain/`); the same variable may be in the
+environment or in `local.mk`.  A cross build may also be selected by `ZEDBSD_CROSS_TRIPLE`
 alone in the environment (as the file leaves it when sourced, with the
 compilers `CC` and `CXX` and the rest of its names); nothing is read then.
 Everything goes through the host's GNU make: `make` must be GNU make, and the
@@ -241,3 +248,55 @@ What differs from a native build:
 
 A cross build never runs a program it made (it is for zedBSD and cannot run on the host); a
 port whose build has to says `CROSS_BUILD=no` in its Makefile.
+
+## Publishing
+
+`make publish` builds the ports that changed and puts their packages in the
+release bucket.  It is for the private build host (Linux with GNU make and a
+zedBSD tree that has made its cross environment, see Cross building), not for
+zedBSD itself and not for a contributor's checkout: it publishes.  It is
+`Mk/scripts/publish.sh`, which says in its header what it does in detail.
+
+```
+cd /home/awe/zedBSD-ports
+make publish ARCH=x86_64
+```
+
+- The environment file is `$(ZEDBSD_TREE)/build/<platform>/cross/environment.sh`
+  (`ZEDBSD_TREE` defaults to `/home/awe/zedBSD`; `ZEDBSD_PLATFORM` defaults to
+  `x86_64` for `ARCH=x86_64` and must be given for another `ARCH`).
+  `ZEDBSD_CROSS_ENV` names another file.  The script does not make it: it stops
+  and says to run `make PLATFORM=<platform> toolchain-cached sysroot cross-env`
+  in the zedBSD tree.  `ARCH` must be the cpu of the file's triple.
+- The commit published last for an `ARCH` is in `.published-ARCH` here (not in
+  git).  The ports that changed are those with a changed file in
+  `GENRE/NAME/` between that commit and `HEAD`, or all of them when the top
+  `Makefile` or a file of `Mk/` changed; with no such file, all of them.
+  `attic/` and a port that was removed are ignored.  A port that cannot be
+  cross built for `ARCH` (`CROSS_BUILD=no`, `ONLY_FOR_ARCHS`, `NOT_FOR_ARCHS`)
+  is skipped.  A tree with uncommitted changes to tracked files is refused.
+- A port comes after the selected ports in its `BUILD_DEPENDS`,
+  `LIB_DEPENDS` and `RUN_DEPENDS`.  For each, `make package` then `make
+  upload`.  The first failure stops the run and leaves `.published-ARCH` as it
+  was (a later run does the same ports again; a package already made is kept
+  and an upload is repeatable).  A summary lists the ports done, the failed one
+  and the skipped ones.  When all succeed, `.published-ARCH` becomes `HEAD`.
+- `PUBLISH_DRY_RUN=yes` prints the ports and their order, and the ones skipped,
+  and builds nothing.  `UPLOAD_DRY_RUN=yes` builds the packages and uploads
+  nothing (no credentials needed).
+
+The credentials are the environment variables of `make upload`
+(`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_ENDPOINT` and
+`R2_BUCKET` if they differ from the defaults).  They come from the
+environment of the caller and are never kept in this tree.  A cron job on the
+build host can read them from a file that only the user running the job can
+read (the administrator makes it, mode 600, with `export R2_ACCESS_KEY_ID=...`
+lines; this tree does not contain or create it).  In that user's crontab:
+
+```
+17 3 * * * . /etc/zedbsd-ports-publish.env && cd /home/awe/zedBSD-ports && make publish ARCH=x86_64 >> "$HOME/zedbsd-ports-publish.log" 2>&1
+```
+
+The zedBSD tree's cross environment is not made by `make publish`: the build
+host keeps it current (the tree, `toolchain-cached`, `sysroot`, `cross-env`)
+before the job runs.

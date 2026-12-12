@@ -8,8 +8,11 @@
 # another system (the host) for zedBSD.  Mk/port.mk reads the top Makefile,
 # which includes this file only when a cross build is asked for, with
 #
-#	make ZEDBSD_CROSS_ENV=/path/to/packages/toolchain/environment.sh
+#	make ZEDBSD_CROSS_ENV=<zedBSD tree>/build/<platform>/cross/environment.sh
 #
+# (the file is made in the zedBSD tree by `make PLATFORM=<platform> cross-env`,
+# after toolchain-cached and sysroot; older trees wrote it in
+# build/<platform>/packages/toolchain/)
 # (or the same variable in the environment), or when ZEDBSD_CROSS_TRIPLE is
 # already set in the environment (as the environment file itself leaves
 # it, after being sourced).  Without either, nothing here is read and a
