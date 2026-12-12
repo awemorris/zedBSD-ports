@@ -39,10 +39,18 @@
 #                            the stage (such as a link it does not make)
 #
 # The targets: fetch checksum extract patch configure build stage install
-# uninstall (deinstall) reinstall package upload clean distclean describe
-# depends.  package makes PACKAGES/ARCH/PKGNAME.tar.gz from the stage;
-# upload puts it in the release bucket (Mk/scripts/upload.sh, which says
-# what it reads from the environment).  make with no target goes up to stage.  Everything up to stage
+# uninstall (deinstall) reinstall meta package upload clean distclean
+# describe depends show-portname.  package makes
+# PACKAGES/ARCH/PKGNAME.tar.gz from the stage: +META (the description:
+# name, version, origin, arch, abi, prefix, comment, www, license, depends,
+# flatsize; Mk/scripts/meta.sh) and +MANIFEST first, then the stage's
+# files.  upload puts it in the release bucket (Mk/scripts/upload.sh,
+# which says what it reads from the environment).  ABI (default
+# zedbsd:MAJOR of uname -r) is what a package says it was built for.
+# install writes the record /var/pkg/db/NAME (PKG_DBDIR: +META +MANIFEST
+# +DIRS +SOURCE +DEPENDS), the same the package tool writes; the older
+# /var/db/zports is not read or written.
+# make with no target goes up to stage.  Everything up to stage
 # runs as any user (the builder: make), and install and uninstall write
 # DESTDIR (default the running system) and run as root there (su; make
 # install).  The ports a port needs are installed as it goes, which
@@ -151,9 +159,9 @@ STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_
 ################################################
 
 .PHONY: all fetch checksum extract patch configure build stage install \
-	uninstall deinstall reinstall package upload clean distclean describe \
+	uninstall deinstall reinstall meta package upload clean distclean describe \
 	check-arch depends depends-extract depends-build depends-lib depends-run \
-	show-depends
+	show-depends show-portname
 
 all: stage
 
@@ -234,35 +242,40 @@ $(COOKIE_STAGE): $(COOKIE_BUILD)
 		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
 	@touch '$@'
 
-install: $(COOKIE_STAGE)
+# The package's description (+META), made from the stage.  It is made
+# again by each package and install; the name of each port needed is
+# asked of that port (show-portname).
+ABI ?= zedbsd:$(shell uname -r | sed 's/\..*//')
+META_MAKE := $(MAKE)
+STAGE_META := $(WRKDIR)/+META
+
+meta: $(COOKIE_STAGE)
+	@sh '$(SCRIPTSDIR)/meta.sh' '$(STAGE_META)' '$(STAGEDIR)' '$(PORTSDIR)' '$(META_MAKE)' \
+		'$(PORTNAME)' '$(PKGNAME)' '$(PKGORIGIN)' '$(ARCH)' '$(ABI)' '$(PREFIX)' \
+		'$(COMMENT)' '$(WWW)' '$(LICENSE)' $(LIB_DEPENDS) $(RUN_DEPENDS)
+
+# Written to the record DESTDIR/PKG_DBDIR/NAME (Mk/scripts/install.sh).
+install: meta
 	@$(MAKE) -s depends-lib depends-run
 	@sh '$(SCRIPTSDIR)/install.sh' install '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
-		'$(PKGNAME)' '$(PKGORIGIN)' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(LICENSE)' \
-		'$(SHA256)' '$(PAX)' '$(LIB_DEPENDS) $(RUN_DEPENDS)'
+		'$(PKGNAME)' '$(PKGORIGIN)' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
+		'$(SHA256)'
 
 uninstall deinstall:
 	@sh '$(SCRIPTSDIR)/install.sh' uninstall '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
-		'$(PKGNAME)' '$(PKGORIGIN)' '' '' '' '$(SHA256)' '$(PAX)' ''
+		'$(PKGNAME)' '$(PKGORIGIN)' '' '' '' '$(SHA256)'
 
 reinstall:
 	@$(MAKE) uninstall
 	@$(MAKE) install
 
-# A package: the stage and its manifest, as a gzip-compressed ustar file.
-# It is written under a temporary name and renamed when it is whole.
-package: $(COOKIE_STAGE)
+# A package: the stage with +META and +MANIFEST first, as a
+# gzip-compressed ustar file (Mk/scripts/package.sh).
+package: meta
 	@mkdir -p '$(PACKAGES)/$(ARCH)'
-	@cp '$(STAGE_MANIFEST)' '$(STAGEDIR)/+MANIFEST'
-	@pkg='$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz'; tmp="$$pkg.tmp"; \
-	failed='$(WRKDIR)/.package_failed'; rm -f "$$failed"; \
-	if (cd '$(STAGEDIR)' && { $(PAX) -w -x ustar . || : > "$$failed"; }) \
-		| $(GZIP) -9 -c > "$$tmp" && [ ! -e "$$failed" ]; then \
-		mv "$$tmp" "$$pkg"; \
-	else \
-		rm -f "$$tmp" "$$failed" '$(STAGEDIR)/+MANIFEST'; \
-		echo "$(PKGORIGIN): package failed" >&2; exit 1; \
-	fi; \
-	rm -f '$(STAGEDIR)/+MANIFEST'
+	@sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
+		'$(PAX)' '$(GZIP)' '$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz' \
+		|| { echo "$(PKGORIGIN): package failed" >&2; exit 1; }
 	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz"
 
 # Put the package and its SHA-256 in the release bucket.  This publishes
@@ -284,6 +297,10 @@ show-depends:
 	@echo 'lib: $(LIB_DEPENDS)'
 	@echo 'run: $(RUN_DEPENDS)'
 	@echo 'base: $(BASE_DEPENDS)'
+
+# The name of the package (the name a dependency is recorded by).
+show-portname:
+	@echo '$(PORTNAME)'
 
 describe:
 	@echo '$(PKGORIGIN)|$(PKGNAME)|$(COMMENT)|$(LIB_DEPENDS)|$(BUILD_DEPENDS)|$(RUN_DEPENDS)|$(LICENSE)'
