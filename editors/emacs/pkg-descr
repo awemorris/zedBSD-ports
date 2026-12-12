@@ -1,0 +1,5 @@
+GNU Emacs is an extensible, customizable text editor and a Lisp environment.
+This is the terminal-only build: it runs in a console or a terminal
+emulator, and has no X or other windowing support, no network security
+(TLS), XML, SQLite or image libraries, and no dynamic modules or native
+compilation of Lisp.
