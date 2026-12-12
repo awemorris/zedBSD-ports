@@ -37,6 +37,15 @@
 #                            (shell patterns, such as lib/*.a)
 #   POST_STAGE_CMD           a command run after the upstream install into
 #                            the stage (such as a link it does not make)
+#   CROSS_BUILD              yes (default), no or only: whether the port can
+#                            be built for zedBSD on another system (see
+#                            "Cross building").  no is for a port whose build
+#                            runs the programs it makes (perl's miniperl, a
+#                            code generator): a cross build stops with
+#                            "ORIGIN: not cross-buildable; build it
+#                            natively".  only is for a port that cannot be
+#                            built on zedBSD itself: a native build stops
+#                            with "ORIGIN: cross build only".
 #
 # The targets: fetch checksum extract patch configure build stage install
 # uninstall (deinstall) reinstall meta package upload clean distclean
@@ -57,6 +66,34 @@
 # writes the system too: as root, make depends installs them all first,
 # and the builder's make then finds them there.
 #
+# Cross building (Mk/host.mk, run by the host's GNU make): with
+#
+#	make ZEDBSD_CROSS_ENV=BUILD/packages/toolchain/environment.sh
+#
+# (the file the zedBSD tree writes; or ZEDBSD_CROSS_TRIPLE and the compilers
+# in the environment, as that file leaves them once sourced) the port is
+# built on the host for zedBSD.  Without it nothing changes.  In a cross build:
+#
+#   - ARCH, CC, CXX, LD, AR, RANLIB, NM, STRIP, OBJCOPY, OBJDUMP and READELF
+#     come from the triple and the file; ZEDBSD_CROSS_TRIPLE,
+#     ZEDBSD_CROSS_SYSROOT, ZEDBSD_CROSS_CMAKE_TOOLCHAIN and
+#     ZEDBSD_CROSS_AUTOCONF_CACHE are passed to the build.
+#   - The host supplies FETCH (curl), PAX (Mk/scripts/hostpax.sh over tar),
+#     SHA256 (sha256sum) and GZIP.
+#   - GNU_CONFIGURE adds --host=TRIPLE --build=<this machine> and reads the
+#     cache as CONFIG_SITE; USES=cmake adds the toolchain file.
+#   - The programs a port builds with (BUILD_DEPENDS and EXTRACT_DEPENDS
+#     files in bin/ or sbin/: gmake, cmake, ninja, pkgconf, xz...) are the
+#     host's, found on PATH; one that is missing stops the build, and no port
+#     is built for the host.  The other dependencies are zedBSD libraries:
+#     they are built and installed into CROSS_DEPENDS_ROOT (default
+#     WRKDIRPREFIX/ARCH/localbase; DESTDIR of their make) and the build is
+#     pointed there with -I, -L, -Wl,-rpath-link and PKG_CONFIG_LIBDIR with
+#     PKG_CONFIG_SYSROOT_DIR.
+#   - install and uninstall need a DESTDIR; the running system is not
+#     written.  install also puts LIB_DEPENDS and RUN_DEPENDS there.
+#   - CROSS_BUILD=no stops the port (above).
+#
 
 _ZPORTS_PORT_MK := $(lastword $(MAKEFILE_LIST))
 PORTSDIR := $(patsubst %/,%,$(dir $(abspath $(dir $(_ZPORTS_PORT_MK)))))
@@ -72,6 +109,7 @@ SCRIPTSDIR := $(PORTSDIR)/Mk/scripts
 MASTERDIR := $(shell pwd)
 PKGORIGIN := $(notdir $(patsubst %/,%,$(dir $(MASTERDIR))))/$(notdir $(MASTERDIR))
 ARCH ?= $(shell uname -m)
+CROSS_BUILD ?= yes
 
 ifndef PORTNAME
 $(error $(PKGORIGIN): PORTNAME is not set)
@@ -121,12 +159,40 @@ INSTALL_TARGET ?= install
 CPPFLAGS ?=
 CFLAGS ?= -O2
 LDFLAGS ?=
-ZPORTS_CPPFLAGS := -I$(LOCALBASE)/include $(CPPFLAGS)
-ZPORTS_LDFLAGS := -L$(LOCALBASE)/lib -Wl,-rpath,$(PREFIX)/lib $(LDFLAGS)
 CONFIGURE_ENV ?=
 MAKE_ENV ?=
-ZPORTS_ENV := PATH="$(LOCALBASE)/bin:$$PATH" CC='$(CC)' CXX='$(CXX)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
+ifdef ZPORTS_CROSS
+# A cross build finds the zedBSD libraries a port needs in CROSS_DEPENDS_ROOT
+# (the install root of their ports, under LOCALBASE), not in the host's
+# directories; the run-time search path is still the target's PREFIX.  The
+# host's programs are found as they are on PATH.
+CROSS_DEPENDS_ROOT ?= $(WRKDIRPREFIX)/$(ARCH)/localbase
+ZPORTS_DEPSBASE := $(CROSS_DEPENDS_ROOT)$(LOCALBASE)
+ZPORTS_PATH = $$PATH
+ZPORTS_CPPFLAGS := -I$(ZPORTS_DEPSBASE)/include $(CPPFLAGS)
+ZPORTS_LDFLAGS := -L$(ZPORTS_DEPSBASE)/lib -Wl,-rpath-link,$(ZPORTS_DEPSBASE)/lib \
+	-Wl,-rpath,$(PREFIX)/lib $(LDFLAGS)
+ZPORTS_ENV := CC='$(CC)' CXX='$(CXX)' LD='$(LD)' AR='$(AR)' RANLIB='$(RANLIB)' NM='$(NM)' \
+	STRIP='$(STRIP)' OBJCOPY='$(OBJCOPY)' OBJDUMP='$(OBJDUMP)' READELF='$(READELF)' \
+	CC_FOR_BUILD='$(CC_FOR_BUILD)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
+	LDFLAGS='$(ZPORTS_LDFLAGS)' PKG_CONFIG_PATH= \
+	PKG_CONFIG_LIBDIR='$(ZPORTS_DEPSBASE)/lib/pkgconfig:$(ZPORTS_DEPSBASE)/share/pkgconfig' \
+	PKG_CONFIG_SYSROOT_DIR='$(CROSS_DEPENDS_ROOT)' \
+	ZEDBSD_CROSS_TRIPLE='$(ZEDBSD_CROSS_TRIPLE)' ZEDBSD_CROSS_SYSROOT='$(ZEDBSD_CROSS_SYSROOT)' \
+	ZEDBSD_CROSS_CMAKE_TOOLCHAIN='$(ZEDBSD_CROSS_CMAKE_TOOLCHAIN)' \
+	ZEDBSD_CROSS_AUTOCONF_CACHE='$(ZEDBSD_CROSS_AUTOCONF_CACHE)'
+# What a dependency's own make is told (Mk/scripts/depends.sh runs it in a
+# clean environment): the environment file, or else every value.
+ZPORTS_CROSS_PASS := CROSS_DEPENDS_ROOT='$(CROSS_DEPENDS_ROOT)' \
+	$(if $(strip $(ZEDBSD_CROSS_ENV)),ZEDBSD_CROSS_ENV='$(ZPORTS_CROSS_ENVFILE)',\
+	$(foreach name,$(ZPORTS_CROSS_NAMES),$(name)='$($(name))'))
+else
+ZPORTS_PATH = $(LOCALBASE)/bin:$$PATH
+ZPORTS_CPPFLAGS := -I$(LOCALBASE)/include $(CPPFLAGS)
+ZPORTS_LDFLAGS := -L$(LOCALBASE)/lib -Wl,-rpath,$(PREFIX)/lib $(LDFLAGS)
+ZPORTS_ENV := PATH="$(ZPORTS_PATH)" CC='$(CC)' CXX='$(CXX)' CFLAGS='$(CFLAGS)' CPPFLAGS='$(ZPORTS_CPPFLAGS)' \
 	LDFLAGS='$(ZPORTS_LDFLAGS)' PKG_CONFIG_PATH='$(LOCALBASE)/lib/pkgconfig:$(LOCALBASE)/share/pkgconfig'
+endif
 
 # The cookies: each step is done once, until clean.
 COOKIE_EXTRACT := $(WRKDIR)/.extract_done
@@ -160,7 +226,7 @@ STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_
 
 .PHONY: all fetch checksum extract patch configure build stage install \
 	uninstall deinstall reinstall meta package upload clean distclean describe \
-	check-arch depends depends-extract depends-build depends-lib depends-run \
+	check-arch check-cross check-destdir depends depends-extract depends-build depends-lib depends-run \
 	show-depends show-portname
 
 all: stage
@@ -174,7 +240,23 @@ check-arch:
 	@case ' $(NOT_FOR_ARCHS) ' in *' $(ARCH) '*) \
 		echo "$(PKGORIGIN): not for $(ARCH)" >&2; exit 1 ;; esac
 
-fetch: check-arch
+# Whether the port may be built this way (CROSS_BUILD, above).
+check-cross:
+ifdef ZPORTS_CROSS
+ifeq ($(CROSS_BUILD),no)
+	@echo "$(PKGORIGIN): not cross-buildable; build it natively" >&2; exit 1
+endif
+else
+ifeq ($(CROSS_BUILD),only)
+	@echo "$(PKGORIGIN): cross build only" >&2; exit 1
+endif
+endif
+
+# A cross build writes DESTDIR only, never the host.
+check-destdir:
+	@[ -n '$(DESTDIR)' ] || { echo "$(PKGORIGIN): a cross build installs into a DESTDIR (make DESTDIR=...), not the host" >&2; exit 1; }
+
+fetch: check-arch check-cross
 	@sh '$(SCRIPTSDIR)/distfiles.sh' fetch '$(DISTDIR)' '$(DISTINFO_FILE)' \
 		'$(FETCH)' '$(SHA256)' '$(MASTER_SITE_OVERRIDE) $(MASTER_SITES)' $(DISTFILES)
 
@@ -188,7 +270,7 @@ $(COOKIE_EXTRACT):
 	@$(MAKE) -s depends-extract
 	@rm -rf '$(WRKDIR)'
 	@mkdir -p '$(WRKDIR)'
-	@PATH="$(LOCALBASE)/bin:$$PATH" sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
+	@PATH="$(ZPORTS_PATH)" sh '$(SCRIPTSDIR)/extract.sh' '$(WRKDIR)' '$(DISTDIR)' '$(PAX)' '$(PORTSDIR)/Mk/bootstrap' '$(CC)' \
 		'$(WRKDIRPREFIX)/$(ARCH)/.bootstrap' $(DISTFILES)
 	@touch '$@'
 
@@ -203,6 +285,22 @@ $(COOKIE_PATCH): $(COOKIE_EXTRACT)
 
 # The ports this one is built against or with, installed first.
 depends: depends-extract depends-build depends-lib depends-run
+ifdef ZPORTS_CROSS
+# Cross: the programs are the host's (-t), the libraries go to
+# CROSS_DEPENDS_ROOT; what runs on zedBSD goes to DESTDIR.
+depends-extract:
+	@env $(ZPORTS_CROSS_PASS) sh '$(SCRIPTSDIR)/depends.sh' -t '$(PORTSDIR)' '$(LOCALBASE)' '$(CROSS_DEPENDS_ROOT)' $(EXTRACT_DEPENDS)
+depends-build:
+	@env $(ZPORTS_CROSS_PASS) sh '$(SCRIPTSDIR)/depends.sh' -t '$(PORTSDIR)' '$(LOCALBASE)' '$(CROSS_DEPENDS_ROOT)' $(BUILD_DEPENDS)
+depends-lib:
+	@env $(ZPORTS_CROSS_PASS) sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(CROSS_DEPENDS_ROOT)' $(LIB_DEPENDS)
+depends-run:
+	@if [ -n '$(DESTDIR)' ]; then \
+		env $(ZPORTS_CROSS_PASS) sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(LIB_DEPENDS) $(RUN_DEPENDS); \
+	else \
+		echo "===> $(PKGORIGIN): LIB_DEPENDS and RUN_DEPENDS are installed with a DESTDIR"; \
+	fi
+else
 depends-extract:
 	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(EXTRACT_DEPENDS)
 depends-build:
@@ -211,6 +309,7 @@ depends-lib:
 	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(LIB_DEPENDS)
 depends-run:
 	@sh '$(SCRIPTSDIR)/depends.sh' '$(PORTSDIR)' '$(LOCALBASE)' '$(DESTDIR)' $(RUN_DEPENDS)
+endif
 
 configure: $(COOKIE_CONFIGURE)
 $(COOKIE_CONFIGURE): $(COOKIE_PATCH)
@@ -255,13 +354,13 @@ meta: $(COOKIE_STAGE)
 		'$(COMMENT)' '$(WWW)' '$(LICENSE)' $(LIB_DEPENDS) $(RUN_DEPENDS)
 
 # Written to the record DESTDIR/PKG_DBDIR/NAME (Mk/scripts/install.sh).
-install: meta
+install: $(if $(ZPORTS_CROSS),check-destdir) meta
 	@$(MAKE) -s depends-lib depends-run
 	@sh '$(SCRIPTSDIR)/install.sh' install '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
 		'$(PKGNAME)' '$(PKGORIGIN)' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
 		'$(SHA256)'
 
-uninstall deinstall:
+uninstall deinstall: $(if $(ZPORTS_CROSS),check-destdir)
 	@sh '$(SCRIPTSDIR)/install.sh' uninstall '$(DESTDIR)' '$(PKG_DBDIR)' '$(PORTNAME)' \
 		'$(PKGNAME)' '$(PKGORIGIN)' '' '' '' '$(SHA256)'
 
