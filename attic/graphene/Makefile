@@ -3,11 +3,9 @@
 #
 # graphene is MIT-licensed and stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It is the vector and
-# matrix library GTK's scene graph (GSK) is written with, for the GTK port
-# (WS115).  The same release was built in WS115 p004 as the test of the Meson
-# cross contract (plan/ws115/tests/meson-package-probe.mk), without its
-# GObject types; this package has them.  Provenance is in
-# plan/ws034/package-inventory.md and plan/ws115/port-contract.md.
+# matrix library GTK's scene graph (GSK) is written with, for the GTK port.
+# The same release was once built as a test of the Meson cross contract,
+# without its GObject types; this package has them.
 GRAPHENE_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 GRAPHENE_DIR := $(patsubst %/,%,$(dir $(GRAPHENE_MAKEFILE)))
 include $(GRAPHENE_DIR)/../../../base/package.mk

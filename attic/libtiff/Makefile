@@ -3,17 +3,14 @@
 #
 # libtiff is under its own permissive licence (SPDX "libtiff"; the text is
 # LICENSE.md) and stays outside the source tree: only this Makefile and the
-# recorded archive identity live here.  GTK 4 requires it (WS115).
-# Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# recorded archive identity live here.  GTK 4 requires it.
 LIBTIFF_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBTIFF_DIR := $(patsubst %/,%,$(dir $(LIBTIFF_MAKEFILE)))
 include $(LIBTIFF_DIR)/../../../base/package.mk
 include $(LIBTIFF_DIR)/../../external.mk
 
 # 4.7.2 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked
-# (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 EXT_libtiff_VERSION := 4.7.2
 EXT_libtiff_ROOT := tiff-4.7.2
 EXT_libtiff_ARCHIVE := tiff-4.7.2.tar.xz

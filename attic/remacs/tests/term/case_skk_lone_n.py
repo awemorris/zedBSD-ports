@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Awe Morris
 # SPDX-License-Identifier: Zlib
-# SKK lone "n" (BUG-302): a reading that ends in a single n is ん when
+# SKK lone "n": a reading that ends in a single n is ん when
 # SPC, C-j, q or a text key finishes it, as in DDSKK. Henkan SPC looks
 # up へんかん (not へんか), in katakana mode the n is ン, and after a
 # cancelled (登録) no romaji is left over. Ten SPC finds 天, which only

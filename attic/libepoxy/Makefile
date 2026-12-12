@@ -4,8 +4,7 @@
 # libepoxy is MIT-licensed and stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It is the GL
 # function loader GTK always links; GTK's GL renderer reaches zedBSD's EGL
-# and GLES through it (WS115, R1 = Cairo then GL).  Provenance is in
-# plan/ws034/package-inventory.md and plan/ws115/port-contract.md §6.
+# and GLES through it.
 LIBEPOXY_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBEPOXY_DIR := $(patsubst %/,%,$(dir $(LIBEPOXY_MAKEFILE)))
 include $(LIBEPOXY_DIR)/../../../base/package.mk

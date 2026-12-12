@@ -3,8 +3,7 @@
 #
 # gdk-pixbuf is LGPL-2.1-or-later and stays outside the source tree: only
 # this Makefile and the recorded archive identity live here.  It loads the
-# images GTK shows (icons, textures), for the GTK port (WS115).  Provenance
-# is in plan/ws034/package-inventory.md and plan/ws115/port-contract.md.
+# images GTK shows (icons, textures), for the GTK port.
 GDK_PIXBUF_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 GDK_PIXBUF_DIR := $(patsubst %/,%,$(dir $(GDK_PIXBUF_MAKEFILE)))
 include $(GDK_PIXBUF_DIR)/../../../base/package.mk

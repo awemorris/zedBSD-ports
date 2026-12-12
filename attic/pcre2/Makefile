@@ -4,15 +4,14 @@
 # PCRE2 is BSD-3-Clause WITH PCRE2-exception and stays outside the source
 # tree: only this Makefile and the recorded archive identity live here.
 # GLib's regular expressions (GRegex) are built on its 8-bit library.
-# Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+#
 PCRE2_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 PCRE2_DIR := $(patsubst %/,%,$(dir $(PCRE2_MAKEFILE)))
 include $(PCRE2_DIR)/../../../base/package.mk
 include $(PCRE2_DIR)/../../external.mk
 
 # 10.48 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 EXT_pcre2_VERSION := 10.48
 EXT_pcre2_ROOT := pcre2-10.48
 EXT_pcre2_ARCHIVE := pcre2-10.48.tar.bz2
@@ -28,7 +27,7 @@ $(eval $(call EXTERNAL_SOURCE,pcre2))
 # ---------------------------------------------------------------- build
 
 # libtool would not make a shared library for an unknown system, so CMake is
-# used (WS034 p001).  The SONAME is libpcre2-8.so.0.
+# used.  The SONAME is libpcre2-8.so.0.
 PCRE2_SONAME := libpcre2-8.so.0
 PCRE2_CONFIGURED := $(EXT_pcre2_BUILDDIR)/.zedbsd-configured
 PCRE2_STAGED := $(EXT_pcre2_STAGEDIR)/.zedbsd-staged

@@ -4,9 +4,7 @@
 # libxkbcommon is under MIT-style licences (LICENSE lists them) and stays
 # outside the source tree: only this Makefile and the recorded archive
 # identity live here.  GTK reads the keymap the Wayland compositor sends,
-# and makes its default keymap from xkeyboard-config, with it (WS115).
-# Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# and makes its default keymap from xkeyboard-config, with it.
 LIBXKBCOMMON_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBXKBCOMMON_DIR := $(patsubst %/,%,$(dir $(LIBXKBCOMMON_MAKEFILE)))
 include $(LIBXKBCOMMON_DIR)/../../../base/package.mk
@@ -14,7 +12,7 @@ include $(LIBXKBCOMMON_DIR)/../../external.mk
 
 # 1.13.2 was the latest stable release when recorded.  Upstream publishes
 # no tarball since 1.8; this is GitHub's archive of the xkbcommon-1.13.2 tag,
-# whose commit was checked against the tag (WS034 p001).
+# whose commit was checked against the tag.
 EXT_libxkbcommon_VERSION := 1.13.2
 EXT_libxkbcommon_ROOT := libxkbcommon-xkbcommon-1.13.2
 EXT_libxkbcommon_ARCHIVE := libxkbcommon-1.13.2.tar.gz

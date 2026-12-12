@@ -3,9 +3,8 @@
 #
 # HarfBuzz is MIT-licensed ("Old MIT") and stays outside the source tree:
 # only this Makefile and the recorded archive identity live here.  It turns
-# text into positioned glyphs for Pango and the GTK port (WS115), and later
-# for Qt (WS116).  Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# text into positioned glyphs for Pango and the GTK port, and later
+# for Qt.
 HARFBUZZ_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 HARFBUZZ_DIR := $(patsubst %/,%,$(dir $(HARFBUZZ_MAKEFILE)))
 include $(HARFBUZZ_DIR)/../../../base/package.mk
@@ -13,7 +12,7 @@ include $(HARFBUZZ_DIR)/../../external.mk
 
 # 14.5.0 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; they match the digest GitHub gives the release
-# asset (WS034 p001).
+# asset.
 EXT_harfbuzz_VERSION := 14.5.0
 EXT_harfbuzz_ROOT := harfbuzz-14.5.0
 EXT_harfbuzz_ARCHIVE := harfbuzz-14.5.0.tar.xz

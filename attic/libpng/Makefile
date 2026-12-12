@@ -4,9 +4,7 @@
 # libpng is under the PNG Reference Library License version 2 (Libpng-2.0)
 # and stays outside the source tree: only this Makefile and the recorded
 # archive identity live here.  FreeType reads the PNG glyphs of colour emoji
-# fonts through it, and the GTK port (WS115) decodes PNG images with it.
-# Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# fonts through it, and the GTK port decodes PNG images with it.
 LIBPNG_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBPNG_DIR := $(patsubst %/,%,$(dir $(LIBPNG_MAKEFILE)))
 include $(LIBPNG_DIR)/../../../base/package.mk
@@ -14,7 +12,7 @@ include $(LIBPNG_DIR)/../../external.mk
 
 # 1.6.58 was the latest release when recorded (1.7 is a beta).  Size and
 # digest are the upstream bytes as measured; the tree was compared with the
-# v1.6.58 git tag (WS034 p001).
+# v1.6.58 git tag.
 EXT_libpng_VERSION := 1.6.58
 EXT_libpng_ROOT := libpng-1.6.58
 EXT_libpng_ARCHIVE := libpng-1.6.58.tar.xz

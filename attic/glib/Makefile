@@ -3,9 +3,9 @@
 #
 # GLib is LGPL-2.1-or-later and stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It is the base of
-# the upstream GTK 4 port (WS115): GLib, GObject, GIO and GModule.
-# Provenance and the choice of 2.84 (the build machine's own GLib tools are
-# 2.84.4, so they serve this build) are in plan/ws115/port-contract.md.
+# the upstream GTK 4 port: GLib, GObject, GIO and GModule.
+# 2.84 is chosen because the build machine's own GLib tools are 2.84.4, so
+# they serve this build.
 GLIB_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 GLIB_DIR := $(patsubst %/,%,$(dir $(GLIB_MAKEFILE)))
 include $(GLIB_DIR)/../../../base/package.mk
@@ -46,7 +46,7 @@ $(eval $(call EXTERNAL_SOURCE,glib))
 # with undefined symbols allowed, as libc.so is.
 # There is no inotify or kqueue, so file monitoring polls; there is no
 # session bus, and GApplication then runs as a non-unique application
-# without saying anything (port-contract §3, §7).
+# without saying anything.
 EXT_glib_MAKEFILE := $(GLIB_MAKEFILE)
 EXT_glib_DEPENDS := libffi pcre2 zlib
 EXT_glib_HOST_TOOLS :=

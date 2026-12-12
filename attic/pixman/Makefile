@@ -3,9 +3,7 @@
 #
 # pixman is MIT-licensed and stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It is the pixel
-# compositing library under Cairo's image surface, for the GTK port (WS115).
-# Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# compositing library under Cairo's image surface, for the GTK port.
 PIXMAN_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 PIXMAN_DIR := $(patsubst %/,%,$(dir $(PIXMAN_MAKEFILE)))
 include $(PIXMAN_DIR)/../../../base/package.mk
@@ -13,7 +11,7 @@ include $(PIXMAN_DIR)/../../external.mk
 
 # 0.46.4 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; they match the SHA-512 published beside the
-# archive (WS034 p001).
+# archive.
 EXT_pixman_VERSION := 0.46.4
 EXT_pixman_ROOT := pixman-0.46.4
 EXT_pixman_ARCHIVE := pixman-0.46.4.tar.xz

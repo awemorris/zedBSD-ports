@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Awe Morris
 # SPDX-License-Identifier: Zlib
-# SKK candidates past the first (BUG-302): each is cut out of the
+# SKK candidates past the first: each is cut out of the
 # dictionary line by itself (no "漢字/幹事"), and the fuller
 # SKK-JISYO.X adds its candidates after the compact dictionary's,
 # without repeating them: かんじ is 感じ/漢字/幹事 (compact) then 完治

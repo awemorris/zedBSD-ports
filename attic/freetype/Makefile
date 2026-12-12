@@ -4,16 +4,15 @@
 # FreeType is dual-licensed, FTL OR GPL-2.0-or-later; zedBSD takes it under
 # the FreeType License (FTL).  It stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It rasterizes the
-# glyphs that HarfBuzz shapes and fontconfig lists, for the GTK port (WS115)
-# and later Qt (WS116).  Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# glyphs that HarfBuzz shapes and fontconfig lists, for the GTK port
+# and later Qt.
 FREETYPE_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 FREETYPE_DIR := $(patsubst %/,%,$(dir $(FREETYPE_MAKEFILE)))
 include $(FREETYPE_DIR)/../../../base/package.mk
 include $(FREETYPE_DIR)/../../external.mk
 
 # 2.14.3 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 # The archive comes from the FreeType project's SourceForge release area,
 # where the savannah mirrors redirect too; the bytes are the same.
 EXT_freetype_VERSION := 2.14.3
@@ -31,8 +30,7 @@ $(eval $(call EXTERNAL_SOURCE,freetype))
 
 # Meson, through the common rule.  HarfBuzz uses FreeType and FreeType can
 # use HarfBuzz for its auto-hinter; FreeType is built first and without it,
-# which only leaves the auto-hinter's script coverage at its default
-# (WS034 inventory §2.5).  PNG is on, because colour emoji fonts such as
+# which only leaves the auto-hinter's script coverage at its default.  PNG is on, because colour emoji fonts such as
 # Noto Color Emoji keep their glyphs as PNG images; zlib reads compressed
 # WOFF and PCF fonts.  bzip2 and Brotli (WOFF2) are not in the tree.
 EXT_freetype_MAKEFILE := $(FREETYPE_MAKEFILE)

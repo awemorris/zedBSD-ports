@@ -4,9 +4,9 @@
 # fontconfig is under an MIT-style licence (HPND-sell-variant; the full text
 # is its COPYING) and stays outside the source tree: only this Makefile and
 # the recorded archive identity live here.  It finds and matches the fonts
-# Pango draws with, for the GTK port (WS115) and later Qt (WS116).
-# Provenance and the choice of 2.17.1 (2.18 needs a newer Meson than the
-# build machine has) are in plan/ws115/port-contract.md.
+# Pango draws with, for the GTK port and later Qt.
+# 2.17.1 is chosen because 2.18 needs a newer Meson than the build machine
+# has.
 FONTCONFIG_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 FONTCONFIG_DIR := $(patsubst %/,%,$(dir $(FONTCONFIG_MAKEFILE)))
 include $(FONTCONFIG_DIR)/../../../base/package.mk
@@ -38,7 +38,7 @@ $(FONTCONFIG_GPERF):
 # ---------------------------------------------------------------- build
 
 # Meson, through the common rule, with the build machine's gperf 3.3
-# (devel/gperf, port-contract §4) for the generated lookup tables and expat
+# (devel/gperf) for the generated lookup tables and expat
 # for the configuration files.  What is set, and why:
 #   default-fonts-dirs     /usr/share/fonts, where zedBSD installs its fonts
 #   additional-fonts-dirs  no: the generic default probes the build machine's
@@ -125,7 +125,7 @@ fontconfig: $(FONTCONFIG_CHECKED)
 
 # The library under its SONAME, the tools, fonts.conf, the enabled
 # configuration files and zedBSD's family preference.  The headers and the .pc file go with the development
-# packages of the GTK port (WS115 p002).  The cache directory is not shipped:
+# packages of the GTK port.  The cache directory is not shipped:
 # fc-cache makes /var/cache/fontconfig when root runs it, and every other user
 # gets a cache of their own.
 $(eval $(call USERLAND_PACKAGE,fontconfig,Font configuration library,*,n,package,,y,\

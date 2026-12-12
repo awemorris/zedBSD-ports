@@ -8,7 +8,7 @@ func remacsVersion() {
     return "0.0.1";
 }
 
-// Reads the command line's words (BUG-238): -nw and --no-window-system
+// Reads the command line's words: -nw and --no-window-system
 // change nothing (the terminal is the only display; GNU Emacs users type
 // -nw), --help and --version print and end the program, an unknown option
 // is refused, and the first other word is the file to visit.  Returns
@@ -55,7 +55,7 @@ func main(arg) {
     remacsInitCore();
     // Under the remacs launcher the argument is the file name string;
     // under a plain noct run (/bin/emacs) it is the argument array, whose
-    // options are read here (BUG-238).
+    // options are read here.
     var file = "";
     if (Type.of(arg) == "string") {
         file = arg;

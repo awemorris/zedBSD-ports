@@ -3,7 +3,6 @@
 #
 # curl is under its own MIT-style licence and stays outside the source tree:
 # only this Makefile and the recorded archive identity live here.
-# Provenance is in plan/ws034/package-inventory.md.
 CURL_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 CURL_DIR := $(patsubst %/,%,$(dir $(CURL_MAKEFILE)))
 include $(CURL_DIR)/../../../base/package.mk
@@ -11,7 +10,7 @@ include $(CURL_DIR)/../../external.mk
 
 # 8.22.0 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; the archive's signature was checked with the
-# maintainer's key (WS034 p001).
+# maintainer's key.
 EXT_curl_VERSION := 8.22.0
 EXT_curl_ROOT := curl-8.22.0
 EXT_curl_ARCHIVE := curl-8.22.0.tar.xz
@@ -46,7 +45,7 @@ CURL_DEPENDENCIES := \
 # OpenSSL for TLS and zlib for compressed transfers.  libpsl, libidn2,
 # libssh2, nghttp2, brotli, zstd, LDAP and GSSAPI are not built here and are
 # turned off rather than left to be looked for.  The CA bundle is the one the
-# ca-certificates package installs (WS034 p019); cross-compiling, CMake
+# ca-certificates package installs; cross-compiling, CMake
 # cannot find it by itself.  The manual pages need perl-built tools and are
 # not made.  Symbol versioning stays off: the loader does not read it.
 CURL_CMAKE_OPTIONS := \

@@ -8,8 +8,7 @@
 # only: it is not a userland package, is never offered by the menu, and
 # nothing of it goes into an image.  gperf is GPL-3.0-or-later; the source
 # stays outside the tree, and only this Makefile and the recorded archive
-# identity live here.  Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# identity live here.
 GPERF_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 GPERF_DIR := $(patsubst %/,%,$(dir $(GPERF_MAKEFILE)))
 include $(GPERF_DIR)/../../../base/package.mk
@@ -17,7 +16,7 @@ include $(GPERF_DIR)/../../external.mk
 
 # 3.3 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; the archive's signature was checked against
-# the GNU keyring (WS034 p001).  Fetched from the kernel.org GNU mirror: ftp.gnu.org
+# the GNU keyring.  Fetched from the kernel.org GNU mirror: ftp.gnu.org
 # did not answer (2026-10-06, CI and the build host); the digest is the same.
 EXT_gperf_VERSION := 3.3
 EXT_gperf_ROOT := gperf-3.3

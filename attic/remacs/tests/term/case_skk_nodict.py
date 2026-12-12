@@ -1,6 +1,6 @@
 # Copyright (C) 2026 Awe Morris
 # SPDX-License-Identifier: Zlib
-# SKK with no dictionary (BUG-302): the conversion says so in the echo
+# SKK with no dictionary: the conversion says so in the echo
 # area ("SKK: no dictionary (...)") and keeps the reading, instead of
 # going straight to the (登録) prompt as for a word the dictionary
 # lacks.

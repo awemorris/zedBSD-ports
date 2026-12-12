@@ -3,9 +3,8 @@
 #
 # Pango is LGPL-2.0-or-later (its COPYING is the Library GPL, version 2) and
 # stays outside the source tree: only this Makefile and the recorded archive
-# identity live here.  It lays out and draws the text of the GTK port
-# (WS115).  Provenance and the choice of 1.56 (the series GTK 4.18 is made
-# with) are in plan/ws115/port-contract.md.
+# identity live here.  It lays out and draws the text of the GTK port.
+# 1.56 is chosen because it is the series GTK 4.18 is made with.
 PANGO_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 PANGO_DIR := $(patsubst %/,%,$(dir $(PANGO_MAKEFILE)))
 include $(PANGO_DIR)/../../../base/package.mk

@@ -4,16 +4,14 @@
 # libjpeg-turbo is IJG AND BSD-3-Clause AND Zlib (LICENSE.md lists which part
 # is which) and stays outside the source tree: only this Makefile and the
 # recorded archive identity live here.  It is the libjpeg that gdk-pixbuf and
-# GTK decode JPEG images with (WS115).  Provenance is in
-# plan/ws034/package-inventory.md and plan/ws115/port-contract.md.
+# GTK decode JPEG images with.
 LIBJPEG_TURBO_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBJPEG_TURBO_DIR := $(patsubst %/,%,$(dir $(LIBJPEG_TURBO_MAKEFILE)))
 include $(LIBJPEG_TURBO_DIR)/../../../base/package.mk
 include $(LIBJPEG_TURBO_DIR)/../../external.mk
 
 # 3.2.0 was the latest stable release when recorded.  Size and digest are
-# the upstream bytes as measured; the archive's signature was checked
-# (WS034 p001).
+# the upstream bytes as measured; the archive's signature was checked.
 EXT_libjpeg-turbo_VERSION := 3.2.0
 EXT_libjpeg-turbo_ROOT := libjpeg-turbo-3.2.0
 EXT_libjpeg-turbo_ARCHIVE := libjpeg-turbo-3.2.0.tar.gz

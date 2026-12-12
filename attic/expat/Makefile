@@ -2,15 +2,14 @@
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
 # expat itself is MIT-licensed and stays outside the source tree: only this
-# Makefile and the recorded archive identity live here.  Provenance is in
-# plan/ws034/package-inventory.md.
+# Makefile and the recorded archive identity live here.
 EXPAT_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 EXPAT_DIR := $(patsubst %/,%,$(dir $(EXPAT_MAKEFILE)))
 include $(EXPAT_DIR)/../../../base/package.mk
 include $(EXPAT_DIR)/../../external.mk
 
 # 2.8.5 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 EXT_expat_VERSION := 2.8.5
 EXT_expat_ROOT := expat-2.8.5
 EXT_expat_ARCHIVE := expat-2.8.5.tar.xz
@@ -25,7 +24,7 @@ $(eval $(call EXTERNAL_SOURCE,expat))
 # ---------------------------------------------------------------- build
 
 # libtool would not make a shared library for an unknown system, so CMake is
-# used (WS034 p001).  The SONAME is libexpat.so.1.
+# used.  The SONAME is libexpat.so.1.
 EXPAT_SONAME := libexpat.so.1
 EXPAT_CONFIGURED := $(EXT_expat_BUILDDIR)/.zedbsd-configured
 EXPAT_STAGED := $(EXT_expat_STAGEDIR)/.zedbsd-staged

@@ -16,7 +16,7 @@
  *                          registered (used by the test harness)
  *   remacs -nw FILE        the same as remacs FILE: the terminal is the
  *                          only display, and GNU Emacs users type -nw
- *                          (also --no-window-system; BUG-238)
+ *                          (also --no-window-system)
  *   remacs --help          the options
  *   remacs --version       the version
  */
@@ -344,7 +344,7 @@ parse_options(
 			continue;
 		}
 
-		/* -nw and --no-window-system: the terminal is the only display, so they change nothing (BUG-238). */
+		/* -nw and --no-window-system: the terminal is the only display, so they change nothing. */
 		differs = strcmp(option, "-nw");
 		if (differs == 0)
 			continue;

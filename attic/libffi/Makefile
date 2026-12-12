@@ -3,9 +3,8 @@
 #
 # libffi is MIT-licensed and stays outside the source tree: only this
 # Makefile, the recorded archive identity and one patch live here.  GLib's
-# GObject calls signal handlers through it (WS115), and Python's ctypes
-# uses the same package (WS126).  Provenance is in
-# plan/ws034/package-inventory.md and plan/ws115/port-contract.md.
+# GObject calls signal handlers through it, and Python's ctypes
+# uses the same package.
 LIBFFI_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 LIBFFI_DIR := $(patsubst %/,%,$(dir $(LIBFFI_MAKEFILE)))
 include $(LIBFFI_DIR)/../../../base/package.mk
@@ -13,7 +12,7 @@ include $(LIBFFI_DIR)/../../external.mk
 
 # 3.8.0 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; they match the digest GitHub publishes for the
-# release asset (WS034 p001).
+# release asset.
 EXT_libffi_VERSION := 3.8.0
 EXT_libffi_ROOT := libffi-3.8.0
 EXT_libffi_ARCHIVE := libffi-3.8.0.tar.gz

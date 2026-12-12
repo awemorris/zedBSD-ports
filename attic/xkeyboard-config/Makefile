@@ -5,16 +5,14 @@
 # them) and stays outside the source tree: only this Makefile, the recorded
 # archive identity and the list of installed files live here.  libxkbcommon
 # builds keymaps from it by name; GTK makes its default keymap that way when
-# it starts (WS115, port-contract §7).  Provenance is in
-# plan/ws034/package-inventory.md and plan/ws115/port-contract.md.
+# it starts.
 XKEYBOARD_CONFIG_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 XKEYBOARD_CONFIG_DIR := $(patsubst %/,%,$(dir $(XKEYBOARD_CONFIG_MAKEFILE)))
 include $(XKEYBOARD_CONFIG_DIR)/../../../base/package.mk
 include $(XKEYBOARD_CONFIG_DIR)/../../external.mk
 
 # 2.48 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked
-# (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 EXT_xkeyboard-config_VERSION := 2.48
 EXT_xkeyboard-config_ROOT := xkeyboard-config-2.48
 EXT_xkeyboard-config_ARCHIVE := xkeyboard-config-2.48.tar.xz

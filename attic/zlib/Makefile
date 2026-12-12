@@ -3,18 +3,18 @@
 #
 # zlib itself is under the zlib licence and stays outside the source tree:
 # only this Makefile, the patch beside it and the recorded archive identity
-# live here.  Provenance is in plan/ws034/package-inventory.md.
+# live here.
 #
 # This is the upstream zlib that external packages (curl, git, glib, ...)
-# build against.  The base system's own programs use libz-compat instead
-# (WS035), so the two never meet in one process by accident.
+# build against.  The base system's own programs use libz-compat instead,
+# so the two never meet in one process by accident.
 ZLIB_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 ZLIB_DIR := $(patsubst %/,%,$(dir $(ZLIB_MAKEFILE)))
 include $(ZLIB_DIR)/../../../base/package.mk
 include $(ZLIB_DIR)/../../external.mk
 
 # 1.3.2 was the latest release when recorded.  Size and digest are the
-# upstream bytes as measured; the archive's signature was checked (WS034 p001).
+# upstream bytes as measured; the archive's signature was checked.
 # zlib.net answered the CI runners with a page, so the bytes come from the
 # same release on GitHub (identical size and digest, checked 2026-10-23).
 EXT_zlib_VERSION := 1.3.2

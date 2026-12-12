@@ -4,8 +4,7 @@
 # FriBidi is LGPL-2.1-or-later and stays outside the source tree: only this
 # Makefile and the recorded archive identity live here.  It implements the
 # Unicode bidirectional algorithm Pango lays out right-to-left text with, for
-# the GTK port (WS115).  Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# the GTK port.
 FRIBIDI_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 FRIBIDI_DIR := $(patsubst %/,%,$(dir $(FRIBIDI_MAKEFILE)))
 include $(FRIBIDI_DIR)/../../../base/package.mk
@@ -13,7 +12,7 @@ include $(FRIBIDI_DIR)/../../external.mk
 
 # 1.0.17 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; they match the digest GitHub gives the release
-# asset (WS034 p001).
+# asset.
 EXT_fribidi_VERSION := 1.0.17
 EXT_fribidi_ROOT := fribidi-1.0.17
 EXT_fribidi_ARCHIVE := fribidi-1.0.17.tar.xz

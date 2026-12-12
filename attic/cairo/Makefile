@@ -4,8 +4,7 @@
 # cairo is under LGPL-2.1-only OR MPL-1.1 and stays outside the source tree:
 # only this Makefile and the recorded archive identity live here.  It is the
 # 2D drawing library GTK draws its software path and its text with, for the
-# GTK port (WS115).  Provenance is in plan/ws034/package-inventory.md and
-# plan/ws115/port-contract.md.
+# GTK port.
 CAIRO_MAKEFILE := $(lastword $(MAKEFILE_LIST))
 CAIRO_DIR := $(patsubst %/,%,$(dir $(CAIRO_MAKEFILE)))
 include $(CAIRO_DIR)/../../../base/package.mk
@@ -13,7 +12,7 @@ include $(CAIRO_DIR)/../../external.mk
 
 # 1.18.6 was the latest release when recorded.  Size and digest are the
 # upstream bytes as measured; they match the SHA-256 published beside the
-# archive (WS034 p001).
+# archive.
 EXT_cairo_VERSION := 1.18.6
 EXT_cairo_ROOT := cairo-1.18.6
 EXT_cairo_ARCHIVE := cairo-1.18.6.tar.xz
@@ -29,14 +28,14 @@ $(eval $(call EXTERNAL_SOURCE,cairo))
 
 # Meson, through the common rule.  The image surface with PNG, fonts through
 # FreeType and fontconfig, cairo-gobject (GTK requires it), and with zlib the
-# PDF and PostScript surfaces, which GTK's print-to-file and gtk4-demo use
-# (WS115 p002).  Off, and why:
+# PDF and PostScript surfaces, which GTK's print-to-file and gtk4-demo use.
+# Off, and why:
 #   xlib, xcb, quartz, dwrite  no such window systems here; GL is gone from
 #                         cairo 1.18 altogether
 #   lzo, spectre, symbol-lookup, tee  optional extras of the test tools
 #   tests, gtk2-utils, gtk_doc
 # The SVG surface needs nothing more and stays, as cairo builds it.  The
-# alloca patch of WS115 p007 went when the C library gained <alloca.h>.
+# alloca patch that was once needed went when the C library gained <alloca.h>.
 EXT_cairo_MAKEFILE := $(CAIRO_MAKEFILE)
 EXT_cairo_DEPENDS := pixman freetype fontconfig libpng zlib glib
 EXT_cairo_HOST_TOOLS :=
