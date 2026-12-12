@@ -1,0 +1,4 @@
+PCRE2 is a library of functions that match regular expressions with
+the same syntax and meaning as Perl 5.  This installs the 8-bit
+library (libpcre2-8), its header and pkg-config file, and the
+pcre2-config script.
