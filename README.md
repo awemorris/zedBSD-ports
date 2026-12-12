@@ -46,6 +46,17 @@ describe depends`.  `make` with no target goes up to `stage`.
 The targets of the whole tree, run in the top directory: `list`, `index`,
 `fetch-all`, `checksum-all`, `clean-all`, and `publish` (see Publishing, last).
 
+## What a port says it uses
+
+`USES` names the method of the port's upstream build (`Mk/uses/NAME.mk`):
+
+| Value | Meaning |
+| --- | --- |
+| `configure` | A `configure` script; with `GNU_CONFIGURE=yes` the options every autoconf script takes, and the name zedBSD taught to its `config.guess`, `config.sub` and libtool.  libtool is also given `lt_cv_deplibs_check_method=pass_all` (`CONFIGURE_ENV`): it cannot check a library on a system it does not know, and with its answer there ("unknown") it builds no shared library for a library linked with `-no-undefined` and leaves a library's own dependencies out of its `NEEDED` entries.  A port does not set it itself. |
+| `gmake` | The upstream Makefiles need GNU make (`devel/gmake`). |
+| `cmake`, `meson` | CMake or Meson (with Ninja) configures in `WRKDIR/build`. |
+| `cxx` | The port is C++.  It depends on the C++ library, `lib/libc++.so.1` of `devel/libcxx`.  On zedBSD that is all: the configuration file of `clang++` that `lang/clang` installs finds the headers and links the library.  In a cross build the driver of the cross toolchain does not, so the C++ headers (`-isystem CROSS_DEPENDS_ROOT/PREFIX/include/c++/v1`) are added to `CXXFLAGS` (which is `CFLAGS` and that, and is passed to the build only for such a port) and `-lc++ -lc++abi -lunwind` to `LDFLAGS`; the directory of the library is on the build's `-L` and `-Wl,-rpath-link` already.  A port does not write them itself. |
+
 ## Packages and upload
 
 `make package` writes `packages/ARCH/NAME-VERSION.tar.gz`: a ustar archive
@@ -57,9 +68,9 @@ the directory.
 The package is a file target of the stage: `make package` and `make upload`
 do not make it again while it is newer than the stage cookie (a new `make
 stage`, or `make clean`, makes a new one).  The same stage gives the same
-bytes: every member's time is `SOURCE_DATE_EPOCH` (default 1: the time of
-every file in the stage is set to it just before archiving, which nothing in
-the install reads back), gzip runs with `-n`, the owner is root (numeric, with
+bytes: every member's time is `SOURCE_DATE_EPOCH` (the time of every file in
+the stage is set to it just before archiving, which nothing in the install
+reads back), gzip runs with `-n`, the owner is root (numeric, with
 the names root and wheel) and the members are in name order, `+META` and
 `+MANIFEST` first.  `package.sh` pipes the sorted names to `pax -w -d -x ustar
 -o uid=0 -o gid=0 -o uname=root -o gname=wheel`, which the base system's `pax`
@@ -70,6 +81,17 @@ and the file system's directory order.  The stage is made under `umask 022`,
 so the modes of its directories do not depend on the builder's umask.  The two
 writers differ only in that GNU tar writes a trailing `/` on a directory's
 name and `pax` does not.
+
+`SOURCE_DATE_EPOCH` is, in this order: the variable in the environment or on
+the command line; else the modification time of the newest regular file of the
+extracted source, which `Mk/scripts/epoch.sh` reads right after the extraction
+(before the patches, whose files are new) and keeps in `WRKDIR/.source-date-epoch`
+(`extract.sh` puts back the times the archive holds, so the number is the same
+on every build of the same archive); else 1, for a port that has no source
+archive.  The times are read with `stat -c %Y`, through `find -exec ... +`,
+which the base system's tools and the host's both take.  The members of a
+package of `archivers/zlib` therefore have the time of its newest source
+file, and a second build of it is byte for byte the same.
 
 `+META` is a list of `key=value` lines (`Mk/scripts/meta.sh`):
 
