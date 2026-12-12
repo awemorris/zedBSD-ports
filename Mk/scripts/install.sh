@@ -20,6 +20,9 @@
 # refuses while another installed port depends on this one, and leaves a
 # file whose contents changed since the install.
 set -eu
+# The directories this makes (and the record's files) have the modes every
+# builder gets, as the stage does; a file keeps the stage's mode (cp -p).
+umask 022
 mode=$1 destdir=$2 dbdir=$3 name=$4 pkgname=$5 origin=$6 stagedir=$7 manifest=$8
 meta=$9
 shift 9

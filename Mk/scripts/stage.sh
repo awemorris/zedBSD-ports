@@ -14,6 +14,8 @@
 #
 # PATH absolute (without DESTDIR), MODE octal.
 set -eu
+# The license directory and files are made with the modes every builder gets.
+umask 022
 stagedir=$1 prefix=$2 sha256=$3 manifest=$4 license_file=$5 wrksrc=$6 name=$7
 shift 7
 

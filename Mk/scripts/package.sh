@@ -21,11 +21,19 @@
 #     A touch that cannot set the time of a link itself (zedBSD's base touch
 #     follows links) leaves the links' times as the build made them.
 #   - gzip is run with -n, so its header holds no time and no file name;
-#   - the owner is root and the group is 0: the pax is told so when it can
-#     be (Mk/scripts/hostpax.sh does); the base system's pax writes the
-#     owner of the files, the builder, and lists a directory in the order
-#     the file system gives, which these options cannot change.
+#   - the owner is root and the group is wheel (0): the pax is told so with
+#     -o uid=0 -o gid=0 -o uname=root -o gname=wheel, and is given the names
+#     to archive, sorted (+META and +MANIFEST first), on its standard input
+#     with -d, so that it writes those entries and no others in that order.
+#     The base system's pax and Mk/scripts/hostpax.sh both take this
+#     command line, which is found out by a trial write.  A pax that does
+#     not (an older base system) is given the top-level names instead and
+#     writes the owner of the files, the builder, and the directories in the
+#     order the file system gives.
+#   - the modes are the stage's, made under umask 022 (this script sets it for
+#     what it writes; Mk/port.mk does for the stage).
 set -eu
+umask 022
 stagedir=$1 manifest=$2 meta=$3 pax=$4 gzip=$5 output=$6
 epoch=${SOURCE_DATE_EPOCH:-1}
 case $epoch in
@@ -37,10 +45,11 @@ esac
 tmp=$output.tmp
 failed=$output.failed
 probe=$stagedir/.zports-probe-link
-rm -f "$failed" "$tmp"
+names=$output.names
+rm -f "$failed" "$tmp" "$names" "$names.raw"
 
 cleanup() {
-	rm -f "$stagedir/+META" "$stagedir/+MANIFEST" "$probe" "$stagedir/.zports-probe-absent"
+	rm -f "$stagedir/+META" "$stagedir/+MANIFEST" "$probe" "$stagedir/.zports-probe-absent" "$names" "$names.raw"
 }
 trap cleanup EXIT
 
@@ -60,6 +69,36 @@ if [ ! -e "$stagedir/.zports-probe-absent" ]; then
 else
 	rm -f "$probe" "$stagedir/.zports-probe-absent"
 	echo "package: this touch cannot set the time of a symbolic link; the links keep their times" >&2
+fi
+
+# Whether this pax takes the command line that makes the owner and the order
+# independent of the builder: a one-name trial write, to nowhere.  A pax
+# without -d or -o refuses it with a usage error.
+owner='-o uid=0 -o gid=0 -o uname=root -o gname=wheel'
+if (cd "$stagedir" && printf '+META\n' | $pax -w -d -x ustar $owner > /dev/null 2>&1); then
+	# Every entry of the stage but the top directory, as a name without
+	# its leading ./, in the byte order of the whole name (a directory
+	# comes before what is in it), +META and +MANIFEST first.  A name
+	# with a newline cannot be in a list of lines.
+	if [ -n "$(cd "$stagedir" && find . -name '*
+*' -print)" ]; then
+		echo "package: a name in the stage contains a newline" >&2
+		exit 1
+	fi
+	(cd "$stagedir" && find .) > "$names.raw"
+	sed -e '/^\.$/d' -e 's|^\./||' "$names.raw" > "$names.raw.2"
+	mv "$names.raw.2" "$names.raw"
+	{
+		printf '+META\n+MANIFEST\n'
+		grep -v -x -e '+META' -e '+MANIFEST' "$names.raw" | LC_ALL=C sort
+	} > "$names"
+	if (cd "$stagedir" && { $pax -w -d -x ustar $owner < "$names" || : > "$failed"; }) \
+		| $gzip -9 -n -c > "$tmp" && [ ! -e "$failed" ]; then
+		mv "$tmp" "$output"
+		exit 0
+	fi
+	rm -f "$tmp" "$failed"
+	exit 1
 fi
 
 # +META and +MANIFEST, then the rest in the byte order of the names.

@@ -335,10 +335,9 @@ $(COOKIE_BUILD): $(COOKIE_CONFIGURE)
 stage: $(COOKIE_STAGE)
 $(COOKIE_STAGE): $(COOKIE_BUILD)
 	@echo "===> Staging $(PKGNAME)"
-	@rm -rf '$(STAGEDIR)'
-	@mkdir -p '$(STAGEDIR)'
-	$(STAGE_CMD)
-	$(if $(strip $(POST_STAGE_CMD)),$(POST_STAGE_CMD),@:)
+	@umask 022 && rm -rf '$(STAGEDIR)' && mkdir -p '$(STAGEDIR)'
+	umask 022 && $(STAGE_CMD)
+	$(if $(strip $(POST_STAGE_CMD)),umask 022 && $(POST_STAGE_CMD),@:)
 	@sh '$(SCRIPTSDIR)/stage.sh' '$(STAGEDIR)' '$(PREFIX)' '$(SHA256)' '$(STAGE_MANIFEST)' \
 		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
 	@touch '$@'
@@ -378,7 +377,9 @@ reinstall:
 # upload do not rebuild a package already made.  Its bytes depend on the
 # stage alone (not on the date, the builder or the order of a directory):
 # every member's time is SOURCE_DATE_EPOCH (default 1; the standard variable
-# of reproducible builds, seconds since the epoch) and the owner is root.
+# of reproducible builds, seconds since the epoch), the owner is root, and the
+# stage and the package are made under umask 022 so that the modes of what
+# the install creates are the same for every builder.
 SOURCE_DATE_EPOCH ?= 1
 PKGFILE := $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz
 
@@ -386,8 +387,8 @@ package: $(PKGFILE)
 	@echo "===> $(PKGFILE)"
 $(PKGFILE): $(COOKIE_STAGE) $(STAGE_META)
 	@echo "===> Packaging $(PKGNAME)"
-	@mkdir -p '$(PACKAGES)/$(ARCH)'
-	@SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
+	@umask 022 && mkdir -p '$(PACKAGES)/$(ARCH)'
+	@umask 022 && SOURCE_DATE_EPOCH='$(SOURCE_DATE_EPOCH)' sh '$(SCRIPTSDIR)/package.sh' '$(STAGEDIR)' '$(STAGE_MANIFEST)' '$(STAGE_META)' \
 		'$(PAX)' '$(GZIP)' '$(PKGFILE)' \
 		|| { echo "$(PKGORIGIN): package failed" >&2; exit 1; }
 
