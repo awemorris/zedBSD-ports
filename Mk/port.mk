@@ -39,8 +39,10 @@
 #                            the stage (such as a link it does not make)
 #
 # The targets: fetch checksum extract patch configure build stage install
-# uninstall (deinstall) reinstall package clean distclean describe
-# depends.  make with no target goes up to stage.  Everything up to stage
+# uninstall (deinstall) reinstall package upload clean distclean describe
+# depends.  package makes PACKAGES/ARCH/PKGNAME.tar.gz from the stage;
+# upload puts it in the release bucket (Mk/scripts/upload.sh, which says
+# what it reads from the environment).  make with no target goes up to stage.  Everything up to stage
 # runs as any user (the builder: make), and install and uninstall write
 # DESTDIR (default the running system) and run as root there (su; make
 # install).  The ports a port needs are installed as it goes, which
@@ -149,7 +151,7 @@ STAGE_CMD ?= cd '$(WRKSRC)' && env $(ZPORTS_ENV) $(MAKE_ENV) $(MAKE_CMD) $(MAKE_
 ################################################
 
 .PHONY: all fetch checksum extract patch configure build stage install \
-	uninstall deinstall reinstall package clean distclean describe \
+	uninstall deinstall reinstall package upload clean distclean describe \
 	check-arch depends depends-extract depends-build depends-lib depends-run \
 	show-depends
 
@@ -246,13 +248,29 @@ reinstall:
 	@$(MAKE) uninstall
 	@$(MAKE) install
 
-# A package: the stage and its manifest, as one ustar file.
+# A package: the stage and its manifest, as a gzip-compressed ustar file.
+# It is written under a temporary name and renamed when it is whole.
 package: $(COOKIE_STAGE)
 	@mkdir -p '$(PACKAGES)/$(ARCH)'
 	@cp '$(STAGE_MANIFEST)' '$(STAGEDIR)/+MANIFEST'
-	@cd '$(STAGEDIR)' && $(PAX) -w -x ustar -f '$(PACKAGES)/$(ARCH)/$(PKGNAME).tar' .
-	@rm -f '$(STAGEDIR)/+MANIFEST'
-	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar"
+	@pkg='$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz'; tmp="$$pkg.tmp"; \
+	failed='$(WRKDIR)/.package_failed'; rm -f "$$failed"; \
+	if (cd '$(STAGEDIR)' && { $(PAX) -w -x ustar . || : > "$$failed"; }) \
+		| $(GZIP) -9 -c > "$$tmp" && [ ! -e "$$failed" ]; then \
+		mv "$$tmp" "$$pkg"; \
+	else \
+		rm -f "$$tmp" "$$failed" '$(STAGEDIR)/+MANIFEST'; \
+		echo "$(PKGORIGIN): package failed" >&2; exit 1; \
+	fi; \
+	rm -f '$(STAGEDIR)/+MANIFEST'
+	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz"
+
+# Put the package and its SHA-256 in the release bucket.  This publishes
+# them: see Mk/scripts/upload.sh for the environment it needs.
+upload: package
+	@UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' sh '$(SCRIPTSDIR)/upload.sh' \
+		'$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz' \
+		'packages/$(ARCH)/$(PKGNAME).tar.gz' '$(SHA256)' '$(UPLOAD_TOOL)'
 
 clean:
 	@rm -rf '$(WRKDIR)'

@@ -55,11 +55,19 @@ endif
 CXX ?= clang++
 MAKE_JOBS ?= 1
 
-# The programs the framework runs (the base system's).
+# The programs the framework runs (the base system's).  SHA256 prints a
+# file's digest as its first field (cksum -a sha256 does on zedBSD; on
+# another system use SHA256=sha256sum).
 FETCH ?= fetch
 SHA256 ?= cksum -a sha256
 PATCH ?= patch
 PAX ?= pax
+GZIP ?= gzip
+
+# make upload: the tool that puts a package in the bucket (auto, curl or
+# fetch), and yes to only print what would be uploaded.
+UPLOAD_TOOL ?= auto
+UPLOAD_DRY_RUN ?= no
 
 ################################################
 # The targets of the whole tree
