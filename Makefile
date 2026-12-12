@@ -7,7 +7,7 @@
 # The shared settings of every port, and the targets of the whole tree.
 #
 # The tree is built on zedBSD itself, with the make of the base system
-# (/bin/make): this file and Mk/*.mk use only what that make has (the
+# (/usr/bin/make): this file and Mk/*.mk use only what that make has (the
 # POSIX rules, ifeq/ifdef, define, and the functions of make(1)).  A port
 # whose upstream build needs GNU make depends on devel/gmake.  A cross build
 # on another system (Mk/host.mk) is run by that system's GNU make.

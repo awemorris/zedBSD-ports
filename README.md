@@ -7,7 +7,7 @@ of each source archive), a `pkg-descr` and, when needed, `patches/` and
 `files/`.
 
 The tree is built on zedBSD itself, with the make of the base system
-(`/bin/make`, see make(1)) and POSIX sh.  Everything installs under
+(`/usr/bin/make`, see make(1)) and POSIX sh.  Everything installs under
 `PREFIX` (default `/usr/local`).  A port whose upstream build needs GNU make
 depends on `devel/gmake`.  The ports can also be built on another system for
 zedBSD (see Cross building, last).

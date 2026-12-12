@@ -90,7 +90,7 @@ CHROMIUM_TARGETS = chrome
 CHROMIUM_TREE = $(firstword $(subst /build/, ,$(ZEDBSD_CROSS_SYSROOT)/))
 CHROMIUM_LLVM = $(if $(ZPORTS_CROSS),$(CHROMIUM_TREE)/build/llvm/bin,$(LOCALBASE)/bin)
 CHROMIUM_SYSROOT = $(if $(ZPORTS_CROSS),$(ZEDBSD_CROSS_SYSROOT),/)
-CHROMIUM_DYNAMIC = $(if $(ZPORTS_CROSS),$(patsubst %/sysroot,%/dynamic,$(ZEDBSD_CROSS_SYSROOT)),/lib)
+CHROMIUM_DYNAMIC = $(if $(ZPORTS_CROSS),$(patsubst %/sysroot,%/dynamic,$(ZEDBSD_CROSS_SYSROOT)),/usr/lib)
 CHROMIUM_GN = $(if $(ZPORTS_CROSS),$(WRKSRC)/buildtools/linux64/gn,gn)
 CHROMIUM_NINJA = ninja
 CHROMIUM_CPU_x86_64 = x64
@@ -106,9 +106,10 @@ STAGE_CMD = sh '$(FILESDIR)/stage.sh' build '$(CHROMIUM_BUILDDIR)' '$(STAGEDIR)$
 	'$(PREFIX)' '$(FILESDIR)' '$(STRIP)' '$(READELF)'
 endif
 
-# The shared libraries of the Keiland desktop and the C library, in the base
-# system.  A cross build does not look at the host's directories.
-BASE_DEPENDS = $(if $(ZPORTS_CROSS),,/lib/libkeiland.so /lib/libvulkan.so \
-	/lib/libwayland-client.so /lib/libc.so)
+# The shared libraries of the Keiland desktop (in /usr/lib) and the C library
+# (in /lib), in the base system.  A cross build does not look at the host's
+# directories.
+BASE_DEPENDS = $(if $(ZPORTS_CROSS),,/usr/lib/libkeiland.so /usr/lib/libvulkan.so \
+	/usr/lib/libwayland-client.so /lib/libc.so)
 
 include ../../Mk/port.mk
