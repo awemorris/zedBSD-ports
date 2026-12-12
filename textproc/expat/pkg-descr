@@ -1,0 +1,3 @@
+Expat is a stream-oriented XML parser library written in C.  This
+installs libexpat, its headers and pkg-config file, and xmlwf, a
+program that checks that an XML document is well-formed.
