@@ -1,0 +1,2 @@
+GNU gperf generates a perfect hash function from a set of keys, as C
+or C++ source.  Programs such as fontconfig run it while they build.
