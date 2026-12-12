@@ -2,7 +2,7 @@
 # zedBSD-ports: make a package from a port's stage.
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
-# usage: [SOURCE_DATE_EPOCH=SECONDS] package.sh STAGEDIR MANIFEST META PAX GZIP OUTPUT
+# usage: [SOURCE_DATE_EPOCH=SECONDS] package.sh STAGEDIR MANIFEST META PAX GZIP OUTPUT [EPOCHFILE]
 #
 # OUTPUT is a gzip-compressed ustar archive of the stage with +META and
 # +MANIFEST as its first two members (a reader takes the package's
@@ -13,8 +13,10 @@
 # The same stage gives the same bytes:
 #
 #   - the time of every file, directory and link in the stage is set to
-#     SOURCE_DATE_EPOCH (whole seconds since the epoch; 1 when it is not
-#     set) just before the archive is written, so the archive's times do
+#     SOURCE_DATE_EPOCH (whole seconds since the epoch; when the environment
+#     has none, the number in EPOCHFILE, which Mk/scripts/epoch.sh writes
+#     at the extraction (the newest file of the source); 1 when that is
+#     missing too) just before the archive is written, so the archive's times do
 #     not depend on when the port was built.  Nothing reads them back: the
 #     manifest holds modes and digests, not times.  (cp -p of the stage, as
 #     make install does, then gives the installed files this time too.)
@@ -34,8 +36,12 @@
 #     what it writes; Mk/port.mk does for the stage).
 set -eu
 umask 022
-stagedir=$1 manifest=$2 meta=$3 pax=$4 gzip=$5 output=$6
-epoch=${SOURCE_DATE_EPOCH:-1}
+stagedir=$1 manifest=$2 meta=$3 pax=$4 gzip=$5 output=$6 epochfile=${7:-}
+epoch=${SOURCE_DATE_EPOCH:-}
+if [ -z "$epoch" ] && [ -n "$epochfile" ] && [ -f "$epochfile" ]; then
+	read -r epoch < "$epochfile" || :
+fi
+epoch=${epoch:-1}
 case $epoch in
 ''|*[!0-9]*)
 	echo "package: SOURCE_DATE_EPOCH is not a number of seconds: $epoch" >&2
