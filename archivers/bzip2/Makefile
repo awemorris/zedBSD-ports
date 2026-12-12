@@ -1,7 +1,7 @@
 # zedBSD-ports: archivers/bzip2
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
-# bzip2 and libbz2.  A bootstrap port (plan/ws418): the base system does
+# bzip2 and libbz2.  A bootstrap port: the base system does
 # not read .bz2, and Python's bz2 module is built against this.
 #
 # bzip2 has no configure; its Makefiles are plain and the base make runs

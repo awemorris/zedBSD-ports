@@ -1,8 +1,8 @@
 # zedBSD-ports: archivers/xz
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
-# XZ Utils: xz, unxz, xzcat, lzma and liblzma.  A bootstrap port
-# (plan/ws418): the base system reads gzip but not xz, and the ports whose
+# XZ Utils: xz, unxz, xzcat, lzma and liblzma.  A bootstrap port:
+# the base system reads gzip but not xz, and the ports whose
 # upstream gives only a .tar.xz take this one first (Mk/port.mk adds it
 # to their EXTRACT_DEPENDS).
 

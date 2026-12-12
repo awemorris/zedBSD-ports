@@ -6,7 +6,7 @@
 # <compat/zlib/zlib.h>), which this does not replace: this installs
 # libz.so.1 and zlib.h under PREFIX.
 #
-# The reference port of the tree (plan/ws418): zlib's own configure (not
+# The reference port of the tree: zlib's own configure (not
 # autoconf) and Makefile, built with the base system's make.
 
 PORTNAME = zlib

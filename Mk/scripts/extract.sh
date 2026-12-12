@@ -4,13 +4,13 @@
 #
 # usage: extract.sh WRKDIR DISTDIR PAX BOOTSTRAPDIR CC TOOLDIR FILE...
 #
-# The base system has tar(1) and gzip(1) (since 2026-12, plan/ws418 p002):
+# The base system has tar(1) and gzip(1):
 # a .tar or .tar.gz is read with tar, which recognises gzip data itself.
 # A system older than that has neither; there a .tar is read with pax(1)
 # and a .tar.gz is expanded with zports-gunzip, which Mk/bootstrap holds
 # the source of and which is compiled once (into TOOLDIR) with the base
 # system's zlib interface.  That fallback is kept until a release with the
-# base gzip has shipped (plan/ws418 p004).
+# base gzip has shipped.
 #
 # A .tar.xz or .tar.bz2 needs xz or bzip2 (archivers/xz, archivers/bzip2;
 # Mk/port.mk installs them first, as the port's EXTRACT_DEPENDS).
@@ -46,15 +46,15 @@ read_tar() {
 	fi
 }
 
-# Puts back the modification times the file system lost.  On zedBSD's UFS
-# (2026-12, plan/ws418 p004) a file written and then given its time with
-# utimes() can have its time replaced by the time of the write a moment
-# later (the first files made in a new directory), so a tree from tar has
-# some files newer than the archive says.  make then takes them for edited
-# sources: an autoconf tree wants to run aclocal and automake.  The files
-# newer than STAMP (made before the extraction) are extracted again into a
-# directory of /tmp (tmpfs keeps the times), and each takes its time from
-# that copy with touch -r.  $1 is the plain or gzip tar to read them from.
+# Puts back the modification times the file system lost.  Some file systems
+# can replace the time a file was given with utimes() by the time of the
+# write a moment later (seen on the first files made in a new directory), so
+# a tree from tar can have some files newer than the archive says.  make
+# then takes them for edited sources: an autoconf tree wants to run aclocal
+# and automake.  The files newer than STAMP (made before the extraction) are
+# extracted again into a directory of /tmp (tmpfs keeps the times), and each
+# takes its time from that copy with touch -r.  $1 is the plain or gzip tar
+# to read them from.
 restore_mtimes() {
 	archive=$1
 	sync
