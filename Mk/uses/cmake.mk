@@ -7,7 +7,8 @@
 # tree is configured in WRKDIR/build.  In a cross build (Mk/host.mk) they are
 # the host's cmake and ninja, and the configure is given the zedBSD toolchain
 # file, a copy of which adds the libraries of CROSS_DEPENDS_ROOT to where
-# cmake looks.
+# cmake looks.  The toolchain file does not name the system prefix cmake
+# looks in (/usr, which is the sysroot's), so the configure is told it.
 CMAKE_ARGS ?=
 CMAKE_BUILD_DIR := $(WRKDIR)/build
 BUILD_DEPENDS += $(LOCALBASE)/bin/cmake:devel/cmake $(LOCALBASE)/bin/ninja:devel/ninja
@@ -16,7 +17,7 @@ CMAKE_BIN := cmake
 NINJA_BIN := ninja
 CMAKE_TOOLCHAIN_FILE := $(WRKDIR)/zedbsd-ports-toolchain.cmake
 CMAKE_ARGS += -DCMAKE_TOOLCHAIN_FILE='$(CMAKE_TOOLCHAIN_FILE)' \
-	-DCMAKE_PREFIX_PATH='$(ZPORTS_DEPSBASE)'
+	-DCMAKE_PREFIX_PATH='$(ZPORTS_DEPSBASE)' -DCMAKE_SYSTEM_PREFIX_PATH=/usr
 CMAKE_NOTHING :=
 CMAKE_SPACE := $(CMAKE_NOTHING) $(CMAKE_NOTHING)
 CMAKE_PREPARE := { $(if $(strip $(ZEDBSD_CROSS_CMAKE_TOOLCHAIN)),printf 'include("%s")\n' '$(ZEDBSD_CROSS_CMAKE_TOOLCHAIN)';) \
