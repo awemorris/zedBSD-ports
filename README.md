@@ -85,9 +85,12 @@ directory `/var/db/zports` is neither read nor written.
 
 `make upload` makes the package and puts it in the release bucket under
 `packages/ARCH/NAME-VERSION.tar.gz`, with `NAME-VERSION.tar.gz.sha256` (the
-digest and the name, as `sha256sum` writes them) beside it.  It is done by
+digest and the name, as `sha256sum` writes them) beside it, and then updates
+the package index of that architecture (see "The index" below).  It is done by
 `Mk/scripts/upload.sh`, with curl 7.75 or later (`--aws-sigv4`) or, on zedBSD,
-the base system's `fetch` (`-T` sends the file, `-A s3` signs the request).
+the base system's `fetch` (`-T` sends the file, `-A s3` signs the request,
+`-H` adds a request header and `-D` keeps the response head; `auto` uses it
+only when its usage names all of them).
 
 The environment:
 
@@ -110,6 +113,42 @@ where `fetch` reads it.
 Uploading to the real bucket publishes the package.  Try `make upload
 UPLOAD_DRY_RUN=yes` first; to try the upload itself, point `R2_ENDPOINT` at
 a server of your own.
+
+### The index
+
+`packages/ARCH/INDEX` in the bucket lists the packages of an architecture, so
+that a reader needs no listing of the bucket (a listing needs a signature).
+It is a text file with one line per package, sorted by name:
+
+```
+name|version|origin|comment|depends|file|size|sha256|abi
+xz|5.4.1|archivers/xz|LZMA compression tools|zlib|xz-5.4.1.tar.gz|152340|615a89e7369aacb8b278e848f675e7fc4d1eb18111f265ade5b7228775a0dd9c|zedbsd:1
+zlib|1.3.2|archivers/zlib|Lossless data-compression library||zlib-1.3.2.tar.gz|10841|2dfdea5c3b063a3edbfe7568c5d938e1061566170f1365339062bebad64638f8|zedbsd:1
+```
+
+The fields come from `+META` (`name`, `version`, `origin`, `comment`,
+`depends`, `abi`) and from the package file (`file`, its `size` in bytes and
+its `sha256`).  A `|` in the comment is written as `/`.  There is exactly one
+line for a name: an upload of a new version replaces the old line, and the
+old package file stays in the bucket.
+
+After the package and its `.sha256` are put, `make upload`:
+
+1. reads `INDEX` with a signed GET and keeps its `ETag` (status 404 means the
+   index does not exist yet);
+2. replaces or adds the line of this package;
+3. puts the new `INDEX` back with `If-Match: <ETag>`, or with `If-None-Match:
+   *` when there was none, so that it replaces only the index it read and the
+   first upload creates it;
+4. if the store answers 412 (Precondition Failed), somebody else changed the
+   index in between, and it starts again from 1, up to 5 times.
+
+When the 5 tries are used up, `make upload` fails with a message; the package
+itself is already uploaded, and running `make upload` again fixes the index.
+Two uploads at the same time therefore both end up in the index.  There is no
+checksum file for `INDEX`: it is read over TLS, and the line holds the
+package's SHA-256.  `UPLOAD_DRY_RUN=yes` prints the line without any network
+command.
 
 A system other than the one a package was built for cannot use it: the
 directory under `packages/` is the machine name (`uname -m`).

@@ -278,12 +278,13 @@ package: meta
 		|| { echo "$(PKGORIGIN): package failed" >&2; exit 1; }
 	@echo "===> $(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz"
 
-# Put the package and its SHA-256 in the release bucket.  This publishes
-# them: see Mk/scripts/upload.sh for the environment it needs.
+# Put the package and its SHA-256 in the release bucket and update the
+# index there.  This publishes them: see Mk/scripts/upload.sh for the
+# environment it needs.
 upload: package
 	@UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' FETCH='$(FETCH)' sh '$(SCRIPTSDIR)/upload.sh' \
 		'$(PACKAGES)/$(ARCH)/$(PKGNAME).tar.gz' \
-		'packages/$(ARCH)/$(PKGNAME).tar.gz' '$(SHA256)' '$(UPLOAD_TOOL)'
+		'packages/$(ARCH)/$(PKGNAME).tar.gz' '$(SHA256)' '$(UPLOAD_TOOL)' '$(STAGE_META)'
 
 clean:
 	@rm -rf '$(WRKDIR)'
