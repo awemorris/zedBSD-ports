@@ -18,10 +18,10 @@
 #                  only distfile (about 160 MiB).  It holds stage/usr/lib/chromium,
 #                  made for /usr/lib, which the stage moves to PREFIX/lib, and
 #                  src/LICENSE.  Nothing is built and no patch is applied
-#                  (they are in that tree already).  The asset is replaced
-#                  when a build is uploaded again: distinfo then names the
-#                  new file, and fetch refuses the old record until it is
-#                  updated.
+#                  (they are in that tree already).  Each upload of the
+#                  cache has a new revision in its name (-rN) and an
+#                  asset is never replaced: CHROMIUM_CACHE_REV and
+#                  distinfo name the one this port uses.
 #   no             The source tarball (4 GiB) is fetched, patched and built
 #                  with GN and Ninja (files/build.sh).  It takes hours and
 #                  tens of GiB of disk.  Use MAKE_JOBS=N for the number of
@@ -62,8 +62,9 @@ ONLY_FOR_ARCHS = x86_64
 CHROMIUM_PATCH_LEVEL = zedbsd1
 CHROMIUM_FROM_CACHE ?= yes
 
-# The cache holds one tree for each architecture, named by it.
-CHROMIUM_CACHE_DISTFILE = zedbsd-chromium-$(DISTVERSION)-$(CHROMIUM_PATCH_LEVEL)-$(ARCH).tar.gz
+# The cache holds one tree for each architecture and revision, named by them.
+CHROMIUM_CACHE_REV = 1
+CHROMIUM_CACHE_DISTFILE = zedbsd-chromium-$(DISTVERSION)-$(CHROMIUM_PATCH_LEVEL)-$(ARCH)-r$(CHROMIUM_CACHE_REV).tar.gz
 CHROMIUM_SOURCE_DISTFILE = chromium-$(DISTVERSION).tar.xz
 
 ifeq ($(CHROMIUM_FROM_CACHE),yes)
