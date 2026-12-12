@@ -59,11 +59,10 @@ ONLY_FOR_ARCHS = x86_64
 # The release of LLVM and the zedBSD patch levels the cache was built from (the
 # toolchain's, mk/toolchain-llvm/version.mk, and this compiler's), and the
 # revision of the cache's upload: a later upload of the same tree is -r2 and
-# so on.  The one now in the bucket has no revision; it is replaced when the
-# tree is built again, so distinfo would stop matching it.
+# so on.  An uploaded asset is never replaced, so distinfo keeps matching it.
 CLANG_LLVM_PATCH_LEVEL = zedbsd14
 CLANG_PATCH_LEVEL = zedbsd1
-CLANG_CACHE_REV =
+CLANG_CACHE_REV = 1
 CLANG_CACHE_DISTFILE = zedbsd-clang-$(DISTVERSION)-$(CLANG_LLVM_PATCH_LEVEL)-$(CLANG_PATCH_LEVEL)-$(ARCH)$(if $(CLANG_CACHE_REV),-r$(CLANG_CACHE_REV)).tar.gz
 DISTFILES = $(CLANG_CACHE_DISTFILE)
 MASTER_SITES = https://pub-963f6fc4b65f454bbbe43eb2389d3a1b.r2.dev/cache/
