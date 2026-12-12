@@ -1,0 +1,7 @@
+Clang is the C and C++ compiler of the LLVM project, and LLD its linker.
+This package is the compiler that runs on zedBSD and builds for zedBSD:
+clang, clang++, cc and c++, ld.lld and ld, and the LLVM tools that read and
+change object files (llvm-ar, llvm-nm, llvm-objcopy, llvm-objdump,
+llvm-readelf, llvm-strip) and the LLDB debugger.  It needs the C++ runtime
+(devel/libcxx) and the development files of the base system (/usr/include
+and /usr/lib).

@@ -1,0 +1,15 @@
+# The options clang++ reads before its own (the driver's default configuration
+# file, found beside the program).  The zedBSD driver names no C++ library of
+# its own, and the C++ runtime (devel/libcxx) is in @PREFIX@, which the driver
+# does not search: so its headers are searched before the C library's, and a
+# link takes libc++ with the ABI library and the unwinder it is built on, from
+# @PREFIX@/lib.  The loader searches that directory too; the run path keeps a
+# program working on a system whose loader does not.  The linker does not
+# care about the order of shared libraries, so they may come before the
+# objects.
+-isystem @PREFIX@/include/c++/v1
+-L@PREFIX@/lib
+-Wl,-rpath,@PREFIX@/lib
+-lc++
+-lc++abi
+-lunwind

@@ -1,0 +1,4 @@
+The C++ runtime of the LLVM project: libc++ (the C++ standard library),
+libc++abi (the C++ ABI library) and libunwind (the stack unwinder), with
+their headers.  The compiler of zedBSD (lang/clang) and the C++ programs
+built with it need them.
