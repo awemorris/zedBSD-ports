@@ -1,0 +1,5 @@
+Chromium is the open-source web browser that Google Chrome is built from:
+the Blink rendering engine, the V8 JavaScript engine and the browser's user
+interface.  This build draws on the Keiland desktop (its own Ozone
+platform) through ANGLE on the system's Vulkan, and is started by the
+chromium command, a small script that gives it the options zedBSD needs.
