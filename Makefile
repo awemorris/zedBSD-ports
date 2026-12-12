@@ -79,6 +79,13 @@ GZIP ?= gzip
 UPLOAD_TOOL ?= auto
 UPLOAD_DRY_RUN ?= no
 
+# make upload: yes adds a tenth field, the package's base-abi, to its line of
+# the INDEX.  Switch it on only after a zedBSD release whose pkg accepts more
+# than nine INDEX fields is out and the systems that matter have upgraded to
+# it; an older pkg requires exactly nine fields and would refuse the whole
+# INDEX.
+INDEX_BASE_ABI ?= no
+
 # make publish (on the build host, see Mk/scripts/publish.sh): the zedBSD
 # tree whose cross toolchain builds the packages, its platform (the name of
 # `make PLATFORM=` there; x86_64 for ARCH x86_64, required for another
@@ -125,6 +132,7 @@ publish:
 	@PORTSDIR='$(PORTSDIR)' MAKE='$(MAKE)' ARCH='$(ARCH)' \
 		ZEDBSD_TREE='$(ZEDBSD_TREE)' ZEDBSD_PLATFORM='$(ZEDBSD_PLATFORM)' \
 		ZEDBSD_CROSS_ENV='$(ZEDBSD_CROSS_ENV)' PUBLISH_DRY_RUN='$(PUBLISH_DRY_RUN)' \
-		UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' sh '$(PORTSDIR)/Mk/scripts/publish.sh'
+		UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' INDEX_BASE_ABI='$(INDEX_BASE_ABI)' \
+		sh '$(PORTSDIR)/Mk/scripts/publish.sh'
 
 endif

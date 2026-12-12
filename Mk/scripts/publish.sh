@@ -59,6 +59,8 @@
 #                      state are not touched
 #   UPLOAD_DRY_RUN     yes: build the packages, but upload nothing (the
 #                      credentials are not needed then)
+#   INDEX_BASE_ABI     yes: the INDEX lines get the tenth field (base-abi),
+#                      see Mk/scripts/upload.sh (default no)
 #   R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY ...   read by make upload
 #                      (Mk/scripts/upload.sh); put there by the caller, such
 #                      as a cron job, never kept in this tree
@@ -79,6 +81,7 @@ platform=${ZEDBSD_PLATFORM:-}
 cross_env=${ZEDBSD_CROSS_ENV:-}
 dry=${PUBLISH_DRY_RUN:-no}
 upload_dry=${UPLOAD_DRY_RUN:-no}
+index_base_abi=${INDEX_BASE_ABI:-no}
 
 case $dry in yes|no) ;; *) die "PUBLISH_DRY_RUN is yes or no, not '$dry'" ;; esac
 
@@ -118,7 +121,8 @@ port_make() {
 	_dir=$1
 	shift
 	"$make_cmd" -s --no-print-directory -C "$portsdir/$_dir" \
-		ZEDBSD_CROSS_ENV="$cross_env" ARCH="$arch" UPLOAD_DRY_RUN="$upload_dry" "$@"
+		ZEDBSD_CROSS_ENV="$cross_env" ARCH="$arch" UPLOAD_DRY_RUN="$upload_dry" \
+		INDEX_BASE_ABI="$index_base_abi" "$@"
 }
 
 git_ports() {

@@ -21,10 +21,22 @@
 #   name|version|origin|comment|depends|file|size|sha256|abi
 #
 # (file is the package's file name, size and sha256 are of that file, and
-# depends is the names separated by spaces).  It is read with a signed GET,
-# the line is replaced (or added), and it is put back only if nobody else
-# changed it meanwhile: with If-Match: <the ETag that was read>, or, when
-# there was no index, If-None-Match: *.  When the store answers 412
+# depends is the names separated by spaces).  With INDEX_BASE_ABI=yes the
+# line has a tenth field, the base-abi of +META (empty when +META has none):
+#
+#   name|version|origin|comment|depends|file|size|sha256|abi|base-abi
+#
+# Leave it off (the default) until a zedBSD release whose pkg accepts an
+# INDEX line of more than nine fields is out and the systems that matter have
+# upgraded to it: an older pkg requires exactly nine fields and refuses the
+# whole INDEX at the first line of ten.  Lines of other packages are kept as
+# they are, so an INDEX of nine- and ten-field lines is fine for the newer
+# pkg.  With it off, a line has exactly nine fields.
+#
+# The index is read with a signed GET, the line is replaced (or added), and
+# it is put back only if nobody else changed it meanwhile: with If-Match:
+# <the ETag that was read>, or, when there was no index, If-None-Match: *.
+# When the store answers 412
 # (Precondition Failed) the cycle is run again, up to 5 times.  The
 # packages of other names are not touched, and no file is deleted.  The
 # fetch tool needs -H and -D for this.
@@ -39,6 +51,8 @@
 #   FETCH            the fetch command (default fetch), for the fetch tool
 #   UPLOAD_DRY_RUN   yes: print what would be uploaded and run no network
 #                    command (the credentials are not needed then)
+#   INDEX_BASE_ABI   yes: add the tenth field (base-abi) to the line of the
+#                    index (default no: nine fields)
 #
 # The secret key is kept off every command line.  For curl it is written to
 # a configuration file (mode 600) that curl reads with -K, and the file is
@@ -53,6 +67,7 @@ file=$1 key=$2 sha256=$3 tool=${4:-auto} meta=${5:-}
 : "${R2_PUBLIC_URL:=}"
 : "${FETCH:=fetch}"
 : "${UPLOAD_DRY_RUN:=no}"
+: "${INDEX_BASE_ABI:=no}"
 endpoint=${R2_ENDPOINT%/}
 
 umask 077
@@ -113,6 +128,7 @@ porigin=$(meta_value origin)
 pdepends=$(meta_value depends)
 pabi=$(meta_value abi)
 pcomment=$(meta_value comment)
+pbase_abi=$(meta_value base-abi)
 pcomment=$(printf '%s' "$pcomment" | tr '\r\n' '  ' | sed 's/|/\//g')
 [ -n "$pname" ] && [ -n "$pversion" ] && [ -n "$pabi" ] ||
 	die "$meta has no name, version or abi"
@@ -120,6 +136,19 @@ case $pname$pversion$porigin$pdepends$pabi in
 *'|'*) die "$meta: name, version, origin, depends and abi must not hold a '|'" ;;
 esac
 index_line="$pname|$pversion|$porigin|$pcomment|$pdepends|$name|$size|$digest|$pabi"
+# The tenth field only when asked for (see above); empty when +META has no
+# base-abi, otherwise a positive integer.
+case $INDEX_BASE_ABI in
+yes)
+	case $pbase_abi in
+	'') ;;
+	*[!0-9]* | 0*) die "$meta: base-abi '$pbase_abi' is not a positive integer" ;;
+	esac
+	index_line="$index_line|$pbase_abi"
+	;;
+no) ;;
+*) die "INDEX_BASE_ABI is yes or no, not '$INDEX_BASE_ABI'" ;;
+esac
 case $key in
 */*) index_key=${key%/*}/INDEX ;;
 *) index_key=INDEX ;;

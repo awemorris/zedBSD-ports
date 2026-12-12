@@ -400,7 +400,7 @@ $(PKGFILE): $(COOKIE_STAGE) $(STAGE_META)
 # index there.  This publishes them: see Mk/scripts/upload.sh for the
 # environment it needs.
 upload: package
-	@UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' FETCH='$(FETCH)' sh '$(SCRIPTSDIR)/upload.sh' \
+	@UPLOAD_DRY_RUN='$(UPLOAD_DRY_RUN)' INDEX_BASE_ABI='$(INDEX_BASE_ABI)' FETCH='$(FETCH)' sh '$(SCRIPTSDIR)/upload.sh' \
 		'$(PKGFILE)' \
 		'packages/$(ARCH)/$(PKGNAME).tar.gz' '$(SHA256)' '$(UPLOAD_TOOL)' '$(STAGE_META)'
 

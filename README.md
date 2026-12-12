@@ -144,6 +144,7 @@ The environment:
 | `UPLOAD_TOOL` | `auto` (default), `curl` or `fetch`.  `auto` uses the base `fetch` on zedBSD when it can send a file, and curl otherwise. |
 | `FETCH` | The `fetch` command (default `fetch`), for the `fetch` tool. |
 | `UPLOAD_DRY_RUN` | `yes` prints what would be uploaded and runs no network command. |
+| `INDEX_BASE_ABI` | `yes` adds the tenth field to the index line (see The index); default `no`. |
 
 The secret key is not put on a command line.  For curl it is written to a
 temporary file readable only by its owner, which curl reads and which is
@@ -190,6 +191,23 @@ Two uploads at the same time therefore both end up in the index.  There is no
 checksum file for `INDEX`: it is read over TLS, and the line holds the
 package's SHA-256.  `UPLOAD_DRY_RUN=yes` prints the line without any network
 command.
+
+With `INDEX_BASE_ABI=yes` the line has a tenth field, `base-abi`, the value of
+the `base-abi` key of `+META` (empty when `+META` has none):
+
+```
+name|version|origin|comment|depends|file|size|sha256|abi|base-abi
+```
+
+It lets `pkg` refuse a package that needs a newer base before it downloads
+the file.  The default is `no`, and a line then has exactly nine fields.
+Switch it on only after a zedBSD release whose `pkg` accepts an `INDEX` line of
+more than nine fields is out and the systems that matter have upgraded to it:
+a `pkg` of an older release requires exactly nine fields, and it refuses the
+whole `INDEX` at the first line of ten.  The lines of other packages are kept
+as they are when a line is replaced or added, so an `INDEX` that has lines of
+nine and of ten fields is fine for the newer `pkg`; the ten-field lines appear
+as packages are uploaded again.
 
 A system other than the one a package was built for cannot use it: the
 directory under `packages/` is the machine name (`uname -m`).
