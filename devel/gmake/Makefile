@@ -23,6 +23,10 @@ LICENSE_FILE = COPYING
 MASTER_SITES = https://ftp.gnu.org/gnu/make/ \
 	https://ftpmirror.gnu.org/make/
 
+# build.sh makes a make that then runs the rest of the build: that program is
+# made for zedBSD and cannot run on another system.
+CROSS_BUILD = no
+
 USES = configure
 GNU_CONFIGURE = yes
 # Installed as gmake (and gmake.1), beside the base make; no Guile.

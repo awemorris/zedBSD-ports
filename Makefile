@@ -9,7 +9,8 @@
 # The tree is built on zedBSD itself, with the make of the base system
 # (/bin/make): this file and Mk/*.mk use only what that make has (the
 # POSIX rules, ifeq/ifdef, define, and the functions of make(1)).  A port
-# whose upstream build needs GNU make depends on devel/gmake.
+# whose upstream build needs GNU make depends on devel/gmake.  A cross build
+# on another system (Mk/host.mk) is run by that system's GNU make.
 #
 # A port's Makefile includes Mk/port.mk, which reads this file with
 # ZPORTS_SETTINGS_ONLY set: only the settings below are taken from it then,
@@ -24,8 +25,17 @@
 
 # The top of the tree (this file's directory).
 PORTSDIR ?= $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+# Fixed now: MAKEFILE_LIST grows with each file included below.
+PORTSDIR := $(PORTSDIR)
 
 -include $(PORTSDIR)/local.mk
+
+# A cross build (ZEDBSD_CROSS_ENV, or ZEDBSD_CROSS_TRIPLE in the environment)
+# takes the host's tools and the zedBSD toolchain: Mk/host.mk.  It is read
+# before the defaults below, which then leave what it set.
+ifneq ($(strip $(ZEDBSD_CROSS_ENV)$(ZEDBSD_CROSS_TRIPLE)),)
+include $(PORTSDIR)/Mk/host.mk
+endif
 
 # Where the ports install, and where they find the ports they need.
 PREFIX ?= /usr/local
