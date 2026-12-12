@@ -32,7 +32,7 @@ PREFIX ?= /usr/local
 LOCALBASE ?= /usr/local
 
 # The record of the installed ports (under DESTDIR).
-PKG_DBDIR ?= /var/db/zports
+PKG_DBDIR ?= /var/pkg/db
 
 # The downloaded archives, the work trees and the packages made.
 DISTDIR ?= $(PORTSDIR)/distfiles

@@ -3,26 +3,34 @@
 # Copyright (C) 2026 Awe Morris; SPDX-License-Identifier: Zlib
 #
 # usage: install.sh install|uninstall DESTDIR PKG_DBDIR NAME PKGNAME ORIGIN
-#                   STAGEDIR MANIFEST LICENSE SHA256 PAX DEPENDS
+#                   STAGEDIR MANIFEST META SHA256
 #
-# The record of an installed port is DESTDIR/PKG_DBDIR/NAME:
+# The record of an installed port is DESTDIR/PKG_DBDIR/NAME, the same
+# files the package tool writes:
 #
+#	+META       the package's description (Mk/scripts/meta.sh)
 #	+MANIFEST   the stage's manifest (Mk/scripts/stage.sh)
 #	+DIRS       the directories the install created, which uninstall
 #	            removes when they are empty
-#	+VERSION +ORIGIN +LICENSE
-#	+DEPENDS    the origins of the ports it needs, one per line
+#	+SOURCE     ports:ORIGIN
+#	+DEPENDS    the names of the packages it needs, one per line (the
+#	            depends of +META)
 #
 # install refuses a file that is already there unless FORCE=yes; uninstall
 # refuses while another installed port depends on this one, and leaves a
 # file whose contents changed since the install.
 set -eu
 mode=$1 destdir=$2 dbdir=$3 name=$4 pkgname=$5 origin=$6 stagedir=$7 manifest=$8
-license=$9
+meta=$9
 shift 9
-sha256=$1 pax=$2 depends=$3
+sha256=$1
 
 db=$destdir$dbdir/$name
+
+# The value of a key of a +META file.
+meta_get() {
+	sed -n "s/^$2=//p" "$1" | head -n 1
+}
 
 # Writing the running system is the administrator's.
 if [ -z "$destdir" ] && [ "$(id -u)" != 0 ]; then
@@ -33,7 +41,7 @@ fi
 case $mode in
 install)
 	if [ -d "$db" ]; then
-		echo "$origin: $(cat "$db/+VERSION") is installed; make reinstall, or make uninstall first" >&2
+		echo "$origin: $name-$(meta_get "$db/+META" version) is installed; make reinstall, or make uninstall first" >&2
 		exit 1
 	fi
 	# Each file must be new, unless FORCE=yes.
@@ -77,22 +85,21 @@ install)
 	mkdir -p "$db"
 	cp "$manifest" "$db/+MANIFEST"
 	printf '%s\n' $dirs | sort > "$db/+DIRS"
-	echo "$pkgname" > "$db/+VERSION"
-	echo "$origin" > "$db/+ORIGIN"
-	echo "$license" > "$db/+LICENSE"
+	cp "$meta" "$db/+META"
+	echo "ports:$origin" > "$db/+SOURCE"
 	: > "$db/+DEPENDS"
-	for dependency in $depends; do
-		echo "${dependency#*:}" >> "$db/+DEPENDS"
+	for dependency in $(meta_get "$meta" depends); do
+		echo "$dependency" >> "$db/+DEPENDS"
 	done
 	;;
 uninstall)
 	[ -d "$db" ] || { echo "$origin: not installed in ${destdir:-/}" >&2; exit 1; }
-	users=$(grep -lx "$origin" "$destdir$dbdir"/*/+DEPENDS 2>/dev/null || :)
+	users=$(grep -lx "$name" "$destdir$dbdir"/*/+DEPENDS 2>/dev/null || :)
 	if [ -n "$users" ]; then
 		echo "$origin: needed by $(for u in $users; do basename "$(dirname "$u")"; done | tr '\n' ' ')" >&2
 		exit 1
 	fi
-	echo "===> Removing $(cat "$db/+VERSION") from ${destdir:-/}"
+	echo "===> Removing $name-$(meta_get "$db/+META" version) from ${destdir:-/}"
 	kept=0
 	while IFS='	' read -r type path value digest; do
 		target=$destdir$path

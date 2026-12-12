@@ -36,9 +36,52 @@ The targets of the whole tree, run in the top directory: `list`, `index`,
 
 ## Packages and upload
 
-`make package` writes `packages/ARCH/NAME-VERSION.tar.gz`: the stage and its
-`+MANIFEST`, as a ustar archive compressed with `gzip -9` (the `GZIP`
-setting).  `PACKAGES` moves the directory.
+`make package` writes `packages/ARCH/NAME-VERSION.tar.gz`: a ustar archive
+compressed with `gzip -9` (the `GZIP` setting) whose first two members are
+`+META` and `+MANIFEST` (a reader takes the description from the start of
+the file), followed by the stage's files under `PREFIX`.  `PACKAGES` moves
+the directory.
+
+`+META` is a list of `key=value` lines (`Mk/scripts/meta.sh`):
+
+```
+name=zlib
+version=1.3.2
+origin=archivers/zlib
+arch=x86_64
+abi=zedbsd:1
+prefix=/usr/local
+comment=Lossless data-compression library
+www=https://zlib.net/
+license=Zlib
+depends=
+flatsize=26
+```
+
+`version` is `DISTVERSION`, then `_REVISION` when `PORTREVISION` is not 0.
+`abi` is `zedbsd:` and the major number of the release (`uname -r`); the
+`ABI` setting overrides it.  `depends` holds the names of the ports in
+`LIB_DEPENDS` and `RUN_DEPENDS`, separated by spaces (each port is asked its
+name with `make show-portname`).  `flatsize` is the bytes of the regular
+files under `PREFIX`.  `+MANIFEST` lists the files with their modes and
+SHA-256 digests.  A value does not contain a newline.
+
+## The records of what is installed
+
+`make install` writes a record for each port in `PKG_DBDIR` (default
+`/var/pkg/db`, under `DESTDIR`), in the directory `NAME`:
+
+| File | Contents |
+| --- | --- |
+| `+META` | The package's `+META`. |
+| `+MANIFEST` | The files installed, with their modes and SHA-256 digests. |
+| `+DIRS` | The directories the install created; uninstall removes them when they are empty. |
+| `+SOURCE` | `ports:ORIGIN`. |
+| `+DEPENDS` | The names of the packages it needs, one per line. |
+
+`make uninstall` refuses while another record's `+DEPENDS` names this port,
+and leaves a file whose digest changed since the install.  The old record
+directory `/var/db/zports` is neither read nor written.
 
 `make upload` makes the package and puts it in the release bucket under
 `packages/ARCH/NAME-VERSION.tar.gz`, with `NAME-VERSION.tar.gz.sha256` (the
