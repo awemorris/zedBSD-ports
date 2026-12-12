@@ -48,13 +48,17 @@ do not make it again while it is newer than the stage cookie (a new `make
 stage`, or `make clean`, makes a new one).  The same stage gives the same
 bytes: every member's time is `SOURCE_DATE_EPOCH` (default 1: the time of
 every file in the stage is set to it just before archiving, which nothing in
-the install reads back), gzip runs with `-n`, the owner is root (numeric) and
-the members are in name order, `+META` and `+MANIFEST` first.  The base
-system's `pax` takes no owner or order option, so a package made on zedBSD
-carries the builder's owner and the file system's directory order; a cross
-build (the host's tar, `Mk/scripts/hostpax.sh`) does not.  The modes of the
-stage's directories come from the builder's umask, so builders with other
-umasks make other bytes.
+the install reads back), gzip runs with `-n`, the owner is root (numeric, with
+the names root and wheel) and the members are in name order, `+META` and
+`+MANIFEST` first.  `package.sh` pipes the sorted names to `pax -w -d -x ustar
+-o uid=0 -o gid=0 -o uname=root -o gname=wheel`, which the base system's `pax`
+and `Mk/scripts/hostpax.sh` (the host's tar, in a cross build) both take; a
+base `pax` without `-d` and `-o` is found out by a trial write, and is given
+the top-level names instead, so a package it makes carries the builder's owner
+and the file system's directory order.  The stage is made under `umask 022`,
+so the modes of its directories do not depend on the builder's umask.  The two
+writers differ only in that GNU tar writes a trailing `/` on a directory's
+name and `pax` does not.
 
 `+META` is a list of `key=value` lines (`Mk/scripts/meta.sh`):
 
@@ -208,7 +212,8 @@ What differs from a native build:
 - The compilers and binutils are the file's (`zedbsd-clang`, `zedbsd-ar`,
   and so on, which carry the target and the sysroot).  `FETCH` is
   `curl -fsSL`, `PAX` is `Mk/scripts/hostpax.sh` (the part of pax(1) the
-  framework uses, over `tar --format=ustar`; the files are owned by root, in
+  framework uses, over `tar --format=ustar`, including `-d` and `-o uid=`,
+  `gid=`, `uname=`, `gname=`; by default the files are owned by root, in
   name order), `SHA256` is `sha256sum` and `GZIP` is `gzip`.  Any of them
   can be set on the command line.
 - `GNU_CONFIGURE=yes` adds `--host=TRIPLE` and `--build=` (the tree's own
