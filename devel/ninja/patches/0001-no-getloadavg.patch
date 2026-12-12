@@ -1,0 +1,14 @@
+The C library of zedBSD has no getloadavg(3).  The load average is only
+read for the -l option of ninja, which then does not limit the jobs; this
+is what Ninja already does on Haiku, which has none either.
+
+--- a/src/util.cc
++++ b/src/util.cc
+@@ -976,7 +976,7 @@
+   return 1.0 / (1 << SI_LOAD_SHIFT) * si.loads[0];
+ }
+-#elif defined(__HAIKU__)
++#elif defined(__HAIKU__) || defined(__ZEDBSD__)
+ double GetLoadAverage() {
+     return -0.0f;
+ }
