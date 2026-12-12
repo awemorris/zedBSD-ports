@@ -36,6 +36,13 @@
 #     installed into CROSS_DEPENDS_ROOT (default
 #     WRKDIRPREFIX/ARCH/localbase), not the host and not the zedBSD sysroot.
 #   - install and uninstall write DESTDIR only; without one they stop.
+#   - ABI (what +META and the INDEX say a package was built for) is
+#     zedbsd:MAJOR of the target's release, not of the host's uname -r.  The
+#     release is the VERSION of the zedBSD tree's top Makefile (the kernel
+#     reports it as kern.osrelease, which is what uname -r prints on
+#     zedBSD), found from ZEDBSD_CROSS_SYSROOT (the tree is the path before
+#     /build/).  ABI=zedbsd:N on the command line or in the environment
+#     replaces it, and is required when the tree cannot be found.
 #
 
 ZPORTS_CROSS := yes
@@ -78,6 +85,18 @@ $(error no ARCH for the triple $(ZEDBSD_CROSS_TRIPLE) (x86_64, aarch64 and riscv
 endif
 ifeq ($(filter command line,$(origin ARCH)),)
 ARCH := $(ZPORTS_ARCH_$(ZPORTS_CROSS_CPU))
+endif
+
+# ABI is the target's: the major number of the zedBSD release (the VERSION
+# of the tree's top Makefile).  A value set on the command line or in the
+# environment is kept.
+ifeq ($(filter command line environment,$(origin ABI)),)
+ZPORTS_CROSS_TREE := $(firstword $(subst /build/, ,$(ZEDBSD_CROSS_SYSROOT)/))
+ZPORTS_CROSS_MAJOR := $(shell sed -n 's/^VERSION[ 	]*:*=[ 	]*\([0-9][0-9]*\)\..*/\1/p' '$(ZPORTS_CROSS_TREE)/Makefile' 2>/dev/null | head -n 1)
+ifeq ($(strip $(ZPORTS_CROSS_MAJOR)),)
+$(error cannot find the release of the zedBSD tree ($(ZPORTS_CROSS_TREE)/Makefile VERSION): set ABI=zedbsd:N, N being the major number of the release)
+endif
+ABI := zedbsd:$(ZPORTS_CROSS_MAJOR)
 endif
 
 # The host's tools in place of the base system's.  distfiles.sh runs the
