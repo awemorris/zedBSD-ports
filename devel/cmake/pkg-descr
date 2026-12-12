@@ -1,0 +1,5 @@
+CMake is a cross-platform build system generator.  A project describes
+its targets and their dependencies in CMakeLists.txt files; CMake writes
+the files of the native build tool (Ninja or Make) from them.  The
+package has cmake, ctest and cpack, and the modules, templates and help
+they read.
