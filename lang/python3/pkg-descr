@@ -1,0 +1,7 @@
+Python is an interpreted, interactive, object-oriented programming language.
+This is the CPython interpreter with its standard library: bin/python3 (and
+python3.14), the shared library libpython3.14 and the extension modules.
+The test suite, the Tk interface (tkinter, IDLE), the bootstrap of pip
+(ensurepip) and the optimized bytecode are not installed.  The default build
+with the GIL is used, and the AF_PACKET support of the socket module is left
+out.
