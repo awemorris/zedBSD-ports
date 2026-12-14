@@ -9,7 +9,8 @@
 # the WebDAV push.  grep -P: PCRE2.  The scripts that are Perl (git add -p
 # helpers, send-email, svn) run on lang/perl5.  What is not made: the
 # translations (gettext is not a port yet), Tcl/Tk (gitk, git-gui), the
-# Python helpers and the manual pages (they need asciidoc).
+# Python helpers, the Rust parts (no Rust compiler yet) and the manual pages
+# (they need asciidoc).
 
 PORTNAME = git
 DISTVERSION = 2.56.1
@@ -27,13 +28,14 @@ LIB_DEPENDS = lib/libz.so:archivers/zlib lib/libcurl.so:ftp/curl \
 RUN_DEPENDS = bin/perl:lang/perl5
 
 # Git's Makefile sets its own CC, CFLAGS and LDFLAGS: they are passed on the
-# command line.
+# command line.  AR is llvm-ar: the base ar keeps one of two members of the same
+# name (reftable/tree.o and tree.o) when it makes an archive.
 MAKE_ARGS = prefix='$(PREFIX)' CC='$(CC)' CFLAGS='$(CFLAGS) $(ZPORTS_CPPFLAGS)' \
 	LDFLAGS='$(ZPORTS_LDFLAGS)' CURLDIR='$(LOCALBASE)' EXPATDIR='$(LOCALBASE)' \
 	OPENSSLDIR='$(LOCALBASE)' ZLIB_PATH='$(LOCALBASE)' \
 	USE_LIBPCRE2=1 LIBPCREDIR='$(LOCALBASE)' \
 	PERL_PATH='$(PREFIX)/bin/perl' \
-	NO_GETTEXT=1 NO_TCLTK=1 NO_PYTHON=1 NO_INSTALL_HARDLINKS=1 \
+	NO_GETTEXT=1 NO_TCLTK=1 NO_PYTHON=1 NO_INSTALL_HARDLINKS=1 HAVE_DEV_TTY=1 NO_RUST=1 PTHREAD_LIBS= CURL_LIBCURL=-lcurl AR=llvm-ar \
 	SHELL_PATH=/bin/sh
 
 STAGE_REMOVE = share/git-gui share/gitk share/gitweb share/locale
