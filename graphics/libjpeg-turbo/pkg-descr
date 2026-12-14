@@ -1,0 +1,3 @@
+libjpeg-turbo is a JPEG image codec that uses SIMD instructions where it can
+to accelerate baseline JPEG compression and decompression.  It provides the
+libjpeg API and ABI (libjpeg.so.62).

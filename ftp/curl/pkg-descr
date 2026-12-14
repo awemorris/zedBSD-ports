@@ -1,0 +1,3 @@
+curl is a tool and library (libcurl) for transferring data with URLs:
+HTTP, HTTPS, FTP, FTPS and many other protocols.  This build uses the
+OpenSSL port for TLS and the base system's CA bundle.

@@ -1,0 +1,2 @@
+libpng is the official PNG reference library.  It supports almost all PNG
+features and is the library GTK and FreeType decode PNG images with.

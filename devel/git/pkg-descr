@@ -1,0 +1,3 @@
+Git is a fast, distributed version control system.  This build speaks HTTP
+and HTTPS (libcurl with OpenSSL) and has Perl-based commands (git add -p,
+git send-email).

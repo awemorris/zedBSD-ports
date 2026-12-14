@@ -1,0 +1,3 @@
+libtiff reads and writes Tag Image File Format (TIFF) images.  The port has
+Deflate and JPEG compression, and the tiff command line tools (tiffinfo,
+tiffcp, tiff2pdf and others).
