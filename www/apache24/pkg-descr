@@ -1,0 +1,2 @@
+The Apache HTTP server, with the worker MPM and the common modules built in
+(including mod_ssl, mod_deflate and mod_proxy).

@@ -1,0 +1,2 @@
+APR-util adds the URI, digest, encoding, bucket brigade and XML helpers to
+the Apache Portable Runtime.

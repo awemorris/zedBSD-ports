@@ -1,0 +1,2 @@
+The Apache Portable Runtime is a library of the system calls (files, sockets,
+threads, memory pools, poll sets) that the Apache HTTP server is written on.
