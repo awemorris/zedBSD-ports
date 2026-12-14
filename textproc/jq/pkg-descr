@@ -1,0 +1,2 @@
+jq is like sed for JSON data: it slices, filters, maps and transforms
+structured data with a small language.

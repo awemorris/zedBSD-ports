@@ -1,0 +1,3 @@
+Lua is a powerful, efficient, lightweight, embeddable scripting language.
+The port installs the lua interpreter, the luac compiler, the liblua static
+library and the headers.
