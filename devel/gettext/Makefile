@@ -16,6 +16,8 @@ LICENSE_FILE = COPYING
 MASTER_SITES = https://ftp.gnu.org/gnu/gettext/
 DISTFILES = gettext-$(DISTVERSION).tar.xz
 
+CPPFLAGS = -include assert.h
+
 USES = configure gmake
 GNU_CONFIGURE = yes
 CONFIGURE_ARGS = --disable-nls --disable-java --disable-csharp --disable-native-java \
