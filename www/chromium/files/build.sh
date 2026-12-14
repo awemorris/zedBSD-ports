@@ -22,8 +22,12 @@ for lib in libkeiland.so libvulkan.so libwayland-client.so; do
 done
 [ -x "$llvm/clang" ] || { echo "build: no $llvm/clang" >&2; exit 1; }
 
+# GN's clang_base_path is the LLVM tree (the directory that holds bin/), and
+# LLVM is the bin directory of it.
+llvmroot=${llvm%/bin}
+
 mkdir -p "$builddir"
-sed -e "s|@LLVM@|$llvm|" -e "s|@TARGET_CPU@|$cpu|" \
+sed -e "s|@LLVM@|$llvmroot|" -e "s|@TARGET_CPU@|$cpu|" \
 	-e "s|@SYSROOT@|$sysroot|" -e "s|@DYNAMIC@|$dynamic|" \
 	"$template" > "$builddir/args.gn.new"
 mv -f "$builddir/args.gn.new" "$builddir/args.gn"

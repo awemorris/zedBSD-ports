@@ -1,0 +1,251 @@
+--- a/chrome/browser/headless/headless_mode_util.cc
++++ b/chrome/browser/headless/headless_mode_util.cc
+@@ -6,10 +6,11 @@
+ 
+ #include "build/build_config.h"
+ 
+-// New headless mode is available on Linux, Windows and Mac platforms.
++// New headless mode is available on Linux, Windows, Mac and zedBSD platforms.
+ // More platforms will be added later, so avoid function level clutter
+ // by providing stub implementations at the end of the file.
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
++    BUILDFLAG(IS_ZEDBSD)
+ 
+ #include "base/check_deref.h"
+ #include "base/command_line.h"
+@@ -32,7 +33,7 @@
+ 
+ }  // namespace headless
+ 
+-#else  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#else  // New headless mode platforms.
+ 
+ namespace headless {
+ 
+@@ -46,4 +47,4 @@
+ 
+ }  // namespace headless
+ 
+-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#endif  // New headless mode platforms.
+--- a/chrome/browser/headless/headless_mode_init.cc
++++ b/chrome/browser/headless/headless_mode_init.cc
+@@ -8,10 +8,11 @@
+ #include "build/build_config.h"
+ #include "ui/gfx/switches.h"
+ 
+-// New headless mode is available on Linux, Windows and Mac platforms.
++// New headless mode is available on Linux, Windows, Mac and zedBSD platforms.
+ // More platforms will be added later, so avoid function level clutter
+ // by providing stub implementations at the end of the file.
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
++    BUILDFLAG(IS_ZEDBSD)
+ 
+ #include "base/base_switches.h"
+ #include "base/command_line.h"
+@@ -24,7 +25,7 @@
+ #include "chrome/common/chrome_switches.h"
+ #include "content/public/common/content_switches.h"
+ 
+-#if BUILDFLAG(IS_LINUX)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ZEDBSD)
+ #include "ui/gl/gl_switches.h"               // nogncheck
+ #include "ui/ozone/public/ozone_switches.h"  // nogncheck
+ #endif
+@@ -93,7 +94,7 @@
+       command_line.AppendSwitchPath(switches::kUserDataDir, user_data_dir);
+     }
+ 
+-#if BUILDFLAG(IS_LINUX)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ZEDBSD)
+     // Headless mode on Linux relies on ozone/headless platform.
+     command_line.AppendSwitchASCII(::switches::kOzonePlatform,
+                                    switches::kHeadless);
+@@ -103,6 +104,17 @@
+                                      "800,600");
+     }
+ 
++#if BUILDFLAG(IS_ZEDBSD)
++    // zedBSD has no SwiftShader, and Vulkan initialization under
++    // ozone/headless is not wanted without a window system, so headless
++    // mode composites in software unless the GPU is asked for.
++    if (!command_line.HasSwitch(switches::kUseGL) &&
++        !command_line.HasSwitch(switches::kUseANGLE) &&
++        !command_line.HasSwitch(switches::kEnableGPU) &&
++        !command_line.HasSwitch(::switches::kDisableGpu)) {
++      command_line.AppendSwitch(::switches::kDisableGpu);
++    }
++#else
+     // If Ozone/Headless is enabled, Vulkan initialization crashes unless
+     // Angle implementation is specified explicitly.
+     if (!command_line.HasSwitch(switches::kUseGL) &&
+@@ -111,7 +123,8 @@
+       command_line.AppendSwitchASCII(
+           switches::kUseANGLE, gl::kANGLEImplementationSwiftShaderForWebGLName);
+     }
+-#endif  // BUILDFLAG(IS_LINUX)
++#endif  // BUILDFLAG(IS_ZEDBSD)
++#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ZEDBSD)
+ 
+     return base::ok();
+   }
+@@ -173,7 +186,7 @@
+ 
+ }  // namespace headless
+ 
+-#else  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#else  // New headless mode platforms.
+ 
+ namespace headless {
+ 
+@@ -184,4 +197,4 @@
+ 
+ }  // namespace headless
+ 
+-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
++#endif  // New headless mode platforms.
+--- a/chrome/browser/headless/BUILD.gn
++++ b/chrome/browser/headless/BUILD.gn
+@@ -41,7 +41,7 @@
+     "//ui/gfx",
+   ]
+ 
+-  if (is_linux) {
++  if (is_linux || is_zedbsd) {
+     deps += [
+       "//ui/gl",
+       "//ui/ozone",
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -206,13 +206,17 @@
+ #include "chrome/browser/ui/views/chrome_browser_main_extra_parts_views_linux.h"
+ #endif
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+ #include "chrome/browser/headless/headless_mode_metrics.h"  // nogncheck
+ #include "chrome/browser/headless/headless_mode_util.h"     // nogncheck
++#include "components/headless/select_file_dialog/headless_select_file_dialog.h"
++#endif
++
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+ #include "chrome/browser/metrics/desktop_session_duration/desktop_session_duration_tracker.h"
+ #include "chrome/browser/metrics/desktop_session_duration/touch_ui_controller_stats_tracker.h"
+ #include "chrome/browser/profiles/profile_activity_metrics_recorder.h"
+-#include "components/headless/select_file_dialog/headless_select_file_dialog.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/gfx/switches.h"
+ #endif
+@@ -616,7 +620,8 @@
+ 
+   // Drop the request if headless mode is in effect or the request is from
+   // a headless Chrome process.
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+   if (headless::IsHeadlessMode() ||
+       command_line.HasSwitch(switches::kHeadless)) {
+     return false;
+@@ -1692,7 +1697,8 @@
+       *UrlLanguageHistogramFactory::GetForBrowserContext(profile));
+ #endif
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+   if (headless::IsHeadlessMode()) {
+     headless::ReportHeadlessActionMetrics();
+   }
+@@ -1818,7 +1824,8 @@
+   // In headless mode provide alternate SelectFileDialog factory overriding
+   // any platform specific SelectFileDialog implementation that may have been
+   // set.
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+   if (headless::IsHeadlessMode()) {
+     headless::HeadlessSelectFileDialogFactory::SetUp();
+   }
+--- a/chrome/browser/ui/startup/startup_browser_creator.cc
++++ b/chrome/browser/ui/startup/startup_browser_creator.cc
+@@ -139,12 +139,16 @@
+ #include "chrome/credential_provider/common/gcp_strings.h"
+ #endif  // BUILDFLAG(IS_WIN)
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+ #include "chrome/browser/headless/headless_mode_util.h"
+-#include "chrome/browser/ui/startup/web_app_info_recorder_utils.h"
+ #include "components/headless/policy/headless_mode_policy.h"
+ #endif
+ 
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/startup/web_app_info_recorder_utils.h"
++#endif
++
+ #if !BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_dev_install_manager.h"
+ #endif
+@@ -1072,7 +1076,8 @@
+   TRACE_EVENT0("startup", "StartupBrowserCreator::ProcessCmdLineImpl");
+   ComputeAndRecordLaunchMode(command_line);
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+   if (headless::IsHeadlessMode() &&
+       headless::HeadlessModePolicy::IsHeadlessModeDisabled(
+           g_browser_process->local_state())) {
+--- a/chrome/browser/ui/startup/url_util.cc
++++ b/chrome/browser/ui/startup/url_util.cc
+@@ -13,7 +13,8 @@
+ #include "url/gurl.h"
+ #include "url/url_constants.h"
+ 
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+ #include "chrome/browser/headless/headless_mode_util.h"
+ #endif
+ 
+@@ -62,7 +63,8 @@
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
+   bool url_scheme_is_chrome = false;
+-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
++#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
++    BUILDFLAG(IS_ZEDBSD)
+   // In Headless mode, allow any URL pattern that matches chrome:// scheme if
+   // the user explicitly allowed it.
+   if (headless::IsHeadlessMode() && url.SchemeIs(content::kChromeUIScheme)) {
+--- a/ui/ozone/platform/keiland/keiland_window.cc
++++ b/ui/ozone/platform/keiland/keiland_window.cc
+@@ -9,6 +9,7 @@
+ #include "ui/ozone/platform/keiland/keiland_input_method_context.h"
+ #include "ui/ozone/platform/keiland/keiland_titlebar.h"
+ 
++#include <errno.h>
+ #include <fcntl.h>
+ #include <keiland/keiland_key.h>
+ #include <keiland/keiland_window.h>
+@@ -237,8 +238,14 @@
+ 
+   kl_window* window = kl_window_open(&options);
+   if (!window) {
+-    LOG(ERROR) << "kl_window_open failed (errno=" << errno << ")";
+-    return nullptr;
++    // Callers of PlatformWindow creation (DesktopWindowTreeHostPlatform)
++    // use the window without a null check, so a toplevel that cannot be
++    // opened ends the process here, with the reason, and not later in a
++    // null dereference.
++    const int open_errno = errno;
++    LOG(FATAL) << "kl_window_open failed: display=" << display_name
++               << " errno=" << open_errno << " (" << strerror(open_errno)
++               << "); is the compositor running and WAYLAND_DISPLAY set?";
+   }
+ 
+   auto result = base::WrapUnique(

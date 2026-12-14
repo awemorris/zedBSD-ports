@@ -45,7 +45,7 @@
 
 PORTNAME = chromium
 DISTVERSION = 158.0.8127.65
-PORTREVISION = 0
+PORTREVISION = 1
 COMMENT = Chromium web browser for the Keiland desktop
 WWW = https://www.chromium.org/
 # Chromium's own files are BSD-3-Clause (LICENSE).  The program also holds
@@ -59,7 +59,7 @@ ONLY_FOR_ARCHS = x86_64 aarch64 riscv64
 
 # The patches' level: the cache asset is made from this tree and these
 # patches.  Raise it when a patch changes (and PORTREVISION too).
-CHROMIUM_PATCH_LEVEL = zedbsd1
+CHROMIUM_PATCH_LEVEL = zedbsd2
 CHROMIUM_FROM_CACHE ?= yes
 
 # The cache holds one tree for each architecture, named by the zedBSD tree's
