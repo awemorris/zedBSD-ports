@@ -1,0 +1,9 @@
+--- a/config-top.h
++++ b/config-top.h
+@@ -174,5 +174,5 @@
+ 
+ /* Define to use libc mktemp/mkstemp instead of replacements in lib/sh/tmpfile.c */
+-#define USE_MKTEMP
++/* #define USE_MKTEMP */
+ #define USE_MKSTEMP
+ #define USE_MKDTEMP

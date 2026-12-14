@@ -10,15 +10,18 @@ DISTVERSION = 3.55.0
 COMMENT = Embedded SQL database
 WWW = https://www.sqlite.org/
 LICENSE = blessing
-LICENSE_FILE = LICENSE.md
+# The tarball ships no license file (public domain).
+LICENSE_FILE =
 
 MASTER_SITES = https://www.sqlite.org/2026/
 DISTFILES = sqlite-autoconf-3550000.tar.gz
 WRKSRC = $(WRKDIR)/sqlite-autoconf-3550000
 
+# Its configure is autosetup's, not autoconf's: no config.guess to teach, and
+# the system is named here.
 USES = configure gmake
-GNU_CONFIGURE = yes
-CONFIGURE_ARGS = --disable-readline --enable-threadsafe --disable-static
+CONFIGURE_ARGS = --build=x86_64-unknown-freebsd14 --disable-readline --enable-threadsafe \
+	--disable-static
 
 STAGE_REMOVE = lib/*.la share/man
 

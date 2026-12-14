@@ -16,6 +16,8 @@ MASTER_SITES = https://ftp.gnu.org/gnu/bash/
 USES = configure gmake
 GNU_CONFIGURE = yes
 CONFIGURE_ARGS = --without-bash-malloc --disable-nls --with-curses
+# readline defines PC, UP and BC itself; libcurses.a defines them too.
+CFLAGS = -O2 -fcommon
 
 STAGE_REMOVE = share/info share/man share/doc share/locale lib/bash
 
