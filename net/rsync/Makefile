@@ -24,7 +24,4 @@ CONFIGURE_ARGS = --disable-xxhash --disable-zstd --disable-lz4 --disable-openssl
 	--disable-md2man --with-included-popt --with-included-zlib=no \
 	--without-rrsync
 
-# zedBSD has no major, minor or makedev (see the header).
-CPPFLAGS = -DZEDBSD_COMPAT_DEVNUM -include $(PORTSDIR)/Mk/files/zedbsd-compat.h
-
 include ../../Mk/port.mk
