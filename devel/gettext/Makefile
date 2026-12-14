@@ -21,7 +21,8 @@ GNU_CONFIGURE = yes
 CONFIGURE_ARGS = --disable-nls --disable-java --disable-csharp --disable-native-java \
 	--without-emacs --without-git --without-cvs --disable-openmp --disable-curses \
 	--without-included-libxml --without-included-libunistring --without-included-libcroco \
-	--without-included-glib --disable-static gl_cv_func_fflush_stdin=yes
+	--without-included-glib --disable-static gl_cv_func_fflush_stdin=yes \
+	am_cv_func_iconv_works=yes
 
 STAGE_REMOVE = share/doc share/info share/man share/locale lib/*.la
 

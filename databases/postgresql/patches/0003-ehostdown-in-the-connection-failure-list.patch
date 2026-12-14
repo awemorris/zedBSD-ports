@@ -1,0 +1,20 @@
+--- a/src/include/port.h
++++ b/src/include/port.h
+@@ -120,11 +120,16 @@
+  * are actually reporting errors typically single out EPIPE and ECONNRESET,
+  * while allowing the network failures to be reported generically.
+  */
++#ifdef EHOSTDOWN
++#define PG_CASE_EHOSTDOWN case EHOSTDOWN:
++#else
++#define PG_CASE_EHOSTDOWN
++#endif
+ #define ALL_CONNECTION_FAILURE_ERRNOS \
+ 	EPIPE: \
+ 	case ECONNRESET: \
+ 	case ECONNABORTED: \
+-	case EHOSTDOWN: \
++	PG_CASE_EHOSTDOWN \
+ 	case EHOSTUNREACH: \
+ 	case ENETDOWN: \
+ 	case ENETRESET: \

@@ -1,0 +1,14 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -344,7 +344,10 @@
+     if ( !(m4 = getenv("M4"))) {
+ 	    char *slash;
+ 		m4 = M4;
+-		if ((slash = strrchr(M4, '/')) != NULL) {
++		/* The m4 the build was made with is used.  Searching PATH for the
++		 * first m4 finds the base system's BSD m4, which flex cannot use. */
++		slash = NULL;
++		if (slash != NULL) {
+ 			m4 = slash+1;
+ 			/* break up $PATH */
+ 			const char *path = getenv("PATH");
