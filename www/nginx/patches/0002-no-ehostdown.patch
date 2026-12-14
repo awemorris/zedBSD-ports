@@ -1,0 +1,15 @@
+--- a/src/os/unix/ngx_errno.h	2026-12-15 01:09:05.427246098 +0900
++++ b/src/os/unix/ngx_errno.h	2026-12-15 01:10:10.387046234 +0900
+@@ -46,7 +46,12 @@
+ #define NGX_ENAMETOOLONG  ENAMETOOLONG
+ #define NGX_ENETDOWN      ENETDOWN
+ #define NGX_ENETUNREACH   ENETUNREACH
++/* zedBSD's <errno.h> has no EHOSTDOWN. */
++#ifdef EHOSTDOWN
+ #define NGX_EHOSTDOWN     EHOSTDOWN
++#else
++#define NGX_EHOSTDOWN     EHOSTUNREACH
++#endif
+ #define NGX_EHOSTUNREACH  EHOSTUNREACH
+ #define NGX_ENOSYS        ENOSYS
+ #define NGX_ECANCELED     ECANCELED

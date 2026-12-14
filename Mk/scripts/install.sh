@@ -78,6 +78,10 @@ install)
 		# The stage is the builder's; what root installs is root's.
 		[ "$(id -u)" != 0 ] || chown -h 0:0 "$target"
 	done < "$manifest"
+	# The package's empty directories (a directory only holds files above).
+	for dir in $dirs; do
+		mkdir -p "$destdir$dir"
+	done
 	# The record's own directories that are new (PKG_DBDIR and its
 	# parents), so that uninstall takes them away with the last port.
 	dir=$dbdir

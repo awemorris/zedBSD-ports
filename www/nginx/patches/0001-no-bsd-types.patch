@@ -1,0 +1,14 @@
+--- a/src/os/unix/ngx_posix_config.h	2026-12-15 01:09:05.427246098 +0900
++++ b/src/os/unix/ngx_posix_config.h	2026-12-15 01:09:50.643107075 +0900
+@@ -36,6 +36,11 @@
+ 
+ 
+ #include <sys/types.h>
++/* zedBSD's <sys/types.h> has none of the BSD u_* types. */
++typedef unsigned char   u_char;
++typedef unsigned short  u_short;
++typedef unsigned int    u_int;
++typedef unsigned long   u_long;
+ #include <sys/time.h>
+ #if (NGX_HAVE_UNISTD_H)
+ #include <unistd.h>

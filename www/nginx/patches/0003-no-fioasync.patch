@@ -1,0 +1,18 @@
+--- a/src/os/unix/ngx_process.c	2026-12-15 01:09:05.427246098 +0900
++++ b/src/os/unix/ngx_process.c	2026-12-15 01:10:36.342966131 +0900
+@@ -143,12 +143,15 @@
+         }
+ 
+         on = 1;
++#ifdef FIOASYNC
++        /* zedBSD has no FIOASYNC; the channel is read through the event loop. */
+         if (ioctl(ngx_processes[s].channel[0], FIOASYNC, &on) == -1) {
+             ngx_log_error(NGX_LOG_ALERT, cycle->log, ngx_errno,
+                           "ioctl(FIOASYNC) failed while spawning \"%s\"", name);
+             ngx_close_channel(ngx_processes[s].channel, cycle->log);
+             return NGX_INVALID_PID;
+         }
++#endif
+ 
+         if (fcntl(ngx_processes[s].channel[0], F_SETOWN, ngx_pid) == -1) {
+             ngx_log_error(NGX_LOG_ALERT, cycle->log, ngx_errno,

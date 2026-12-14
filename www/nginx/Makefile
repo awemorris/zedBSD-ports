@@ -42,4 +42,8 @@ CONFIGURE_CMD = cd '$(WRKSRC)' && env $(ZPORTS_ENV) ./configure \
 	--with-http_gzip_static_module --with-http_stub_status_module \
 	--with-http_realip_module
 
+# The directories nginx writes to at run time (see the header).
+POST_STAGE_CMD = mkdir -p '$(STAGEDIR)$(PREFIX)/var/log/nginx' \
+	'$(STAGEDIR)$(PREFIX)/var/run' '$(STAGEDIR)$(PREFIX)/var/tmp/nginx'
+
 include ../../Mk/port.mk
