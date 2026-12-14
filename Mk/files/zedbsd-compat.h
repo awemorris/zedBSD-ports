@@ -16,15 +16,15 @@ typedef unsigned long   u_long;
 
 
 /*
- * major, minor and makedev, when ZEDBSD_COMPAT_DEVNUM is defined: zedBSD has
- * none of the three.  The split is the one of Linux; it is only for a port
- * that copies device numbers around without making sense of them.
+ * major, minor and makedev, when ZEDBSD_COMPAT_DEVNUM is defined (until the
+ * system's own, BUG-752, is on the machine).  zedBSD's dev_t is 32 bits: the
+ * class (major) in the upper 16 and the unit (minor) in the lower 16.
  */
 #ifdef ZEDBSD_COMPAT_DEVNUM
 #ifndef major
-#define major(x)        ((unsigned int)((((x) >> 8) & 0xfff) | (((x) >> 32) & ~0xfffULL)))
-#define minor(x)        ((unsigned int)(((x) & 0xff) | (((x) >> 12) & ~0xffULL)))
-#define makedev(ma, mi) ((dev_t)((((unsigned long long)(ma) & 0xfffULL) << 8) | ((unsigned long long)(mi) & 0xffULL) | (((unsigned long long)(mi) & ~0xffULL) << 12) | (((unsigned long long)(ma) & ~0xfffULL) << 32)))
+#define major(d)        ((unsigned int)(((d) >> 16) & 0xffff))
+#define minor(d)        ((unsigned int)((d) & 0xffff))
+#define makedev(ma, mi) ((dev_t)((((unsigned int)(ma) & 0xffff) << 16) | ((unsigned int)(mi) & 0xffff)))
 #endif
 #endif
 

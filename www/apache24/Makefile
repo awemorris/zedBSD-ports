@@ -22,7 +22,9 @@ LIB_DEPENDS = lib/libapr-1.so:devel/apr lib/libaprutil-1.so:devel/apr-util \
 	lib/libz.so:archivers/zlib lib/libexpat.so:textproc/expat
 USES = configure gmake
 GNU_CONFIGURE = yes
-CONFIGURE_ARGS = --sysconfdir='$(PREFIX)/etc/apache24' \
+CONFIGURE_ARGS = --sbindir='$(PREFIX)/sbin' --datadir='$(PREFIX)/share/apache24' \
+	--includedir='$(PREFIX)/include/apache24' --libexecdir='$(PREFIX)/libexec/apache24' \
+	--mandir='$(PREFIX)/share/man' --sysconfdir='$(PREFIX)/etc/apache24' \
 	--localstatedir='$(PREFIX)/var/apache24' \
 	--with-apr='$(LOCALBASE)' --with-apr-util='$(LOCALBASE)' \
 	--with-pcre='$(LOCALBASE)/bin/pcre2-config' --with-z='$(LOCALBASE)' \
