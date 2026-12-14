@@ -1,0 +1,13 @@
+--- a/lib/getlocalename_l-unsafe.c
++++ b/lib/getlocalename_l-unsafe.c
+@@ -658,6 +658,10 @@
+         /* It's the "C" or "POSIX" locale.  */
+         return (struct string_with_storage) { "C", STORAGE_INDEFINITE };
+ # endif
++#elif defined __ZEDBSD__
++      /* zedBSD's libc has getlocalename_l.  */
++      const char *name = getlocalename_l (category, locale);
++      return (struct string_with_storage) { name, STORAGE_OBJECT };
+ #elif defined __ANDROID__
+       /* Android API level >= 21 */
+       struct __locale_t {

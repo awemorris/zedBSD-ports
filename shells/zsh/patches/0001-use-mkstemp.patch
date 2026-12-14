@@ -1,0 +1,9 @@
+--- a/Src/utils.c
++++ b/Src/utils.c
+@@ -2177,5 +2177,5 @@
+     /* Zsh uses mktemp() safely, so silence the warnings */
+     ret = (char *) _mktemp(ret);
+-#elif HAVE_MKSTEMP && defined(DEBUG)
++#elif HAVE_MKSTEMP
+     {
+ 	int fd = mkstemp(ret);

@@ -1,0 +1,2 @@
+tmux is a terminal multiplexer: it runs several terminals in one screen
+and keeps them alive across a detach.

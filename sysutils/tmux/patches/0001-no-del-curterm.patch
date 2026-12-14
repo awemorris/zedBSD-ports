@@ -1,0 +1,16 @@
+--- a/tty-term.c
++++ b/tty-term.c
+@@ -30,6 +30,13 @@
+ 
+ #include "tmux.h"
+ 
++#ifndef ZEDBSD_CURSES_HAS_DEL_CURTERM
++/* zedBSD's libcurses has no del_curterm and cur_term: the terminal
++   description is kept until the process exits. */
++# define del_curterm(t) ((void)(t))
++# define cur_term ((void *)0)
++#endif
++
+ static char	*tty_term_strip(const char *);
+ static void	 tty_term_validate(struct tty_term *);
+ 

@@ -1,0 +1,14 @@
+--- a/src/host.c
++++ b/src/host.c
+@@ -70,6 +70,11 @@
+ extern int h_errno;
+ #endif
+ 
++#ifndef IN6_ARE_ADDR_EQUAL
++/* Not in zedBSD's <netinet/in.h>. */
++# define IN6_ARE_ADDR_EQUAL(a, b) (memcmp ((a), (b), 16) == 0)
++#endif
++
+ 
+ /* Lists of IP addresses that result from running DNS queries.  See
+    lookup_host for details.  */

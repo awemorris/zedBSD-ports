@@ -1,0 +1,2 @@
+libevent is an event notification library: it calls a callback when an
+event happens on a file descriptor, a timer or a signal.

@@ -1,0 +1,15 @@
+--- a/window.c
++++ b/window.c
+@@ -498,8 +498,12 @@
+ 
+ 	if (wp->pipe_fd != -1 && EVBUFFER_LENGTH(wp->pipe_event->output) != 0)
+ 		return (0);
++#ifdef FIONREAD
+ 	if (ioctl(wp->fd, FIONREAD, &n) != -1 && n > 0)
+ 		return (0);
++#else
++	(void)n;
++#endif
+ 
+ 	if (~wp->flags & PANE_EXITED)
+ 		return (0);
