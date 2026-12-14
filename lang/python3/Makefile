@@ -13,9 +13,10 @@
 # (config-3.14), the test-only extension modules (_test*, xx*) and the
 # optimized bytecode (.opt-1, .opt-2).
 #
-# A cross build needs a Python of the same version for the build machine
-# (--with-build-python); files/hostpython.sh makes one from the same source
-# before the configure step.
+# A native build teaches the tree's config.guess the name zedBSD first
+# (Mk/scripts/autotools.sh).  A cross build needs a Python of the same
+# version for the build machine (--with-build-python); files/hostpython.sh
+# makes one from the same source before the configure step.
 #
 # The packet sockets of the base system are addressed by struct sockaddr_l2,
 # not by the struct sockaddr_ll that the socket module writes its AF_PACKET
@@ -39,17 +40,20 @@ PYTHON3_SHORT = 3.14
 PYTHON3_HOSTDIR = $(WRKDIR)/host
 
 # What configure cannot find out in a cross build: getaddrinfo works, IPv6
-# included; /dev/ptmx is there and the old BSD /dev/ptc is not.
+# included; /dev/ptmx is there and the old BSD /dev/ptc is not; the words of a
+# double are in the order of the little endian CPUs (it looks for strings in
+# an object file, which the native compiler's output does not give it).
 PYTHON3_CACHE = ac_cv_buggy_getaddrinfo=no \
 	ac_cv_file__dev_ptmx=yes \
 	ac_cv_file__dev_ptc=no \
-	ac_cv_header_netpacket_packet_h=no
+	ac_cv_header_netpacket_packet_h=no \
+	ax_cv_c_float_words_bigendian=no
 
 # The Python of the build machine is made before configure runs.  (ZPORTS_CROSS
 # is known only after Mk/port.mk is read, so these are expanded later.)
 CONFIGURE_FIXUP = $(if $(ZPORTS_CROSS),sh '$(FILESDIR)/hostpython.sh' \
 	'$(WRKSRC)' '$(PYTHON3_HOSTDIR)' '$(MAKE_CMD)' '$(MAKE_JOBS)' \
-	'$(CC_FOR_BUILD)' &&)
+	'$(CC_FOR_BUILD)' &&,sh '$(SCRIPTSDIR)/autotools.sh' '$(WRKSRC)' &&)
 CONFIGURE_ENV = $(if $(ZPORTS_CROSS),CONFIG_SITE='$(ZEDBSD_CROSS_AUTOCONF_CACHE)')
 CONFIGURE_ARGS = --enable-shared --without-ensurepip --without-mimalloc \
 	$(PYTHON3_CACHE) \
