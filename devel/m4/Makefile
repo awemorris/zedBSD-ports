@@ -18,8 +18,10 @@ USES = configure gmake
 GNU_CONFIGURE = yes
 # gnulib's test of fflush(stdin) fails here, which makes it swap in its own
 # fseeko.c, and that one does not build on zedBSD ("Please port gnulib
-# fseeko.c").  The system's fseeko is used.
-CONFIGURE_ARGS = --disable-nls --disable-assert gl_cv_func_fflush_stdin=yes
+# fseeko.c").  The system's fseeko is used.  explicit_bzero is in <strings.h>
+# only, where gnulib does not look for it: gnulib's own is used.
+CONFIGURE_ARGS = --disable-nls --disable-assert gl_cv_func_fflush_stdin=yes \
+	ac_cv_func_explicit_bzero=no
 
 STAGE_REMOVE = share/info share/man share/doc share/locale lib/charset.alias
 
