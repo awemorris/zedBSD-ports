@@ -1,0 +1,23 @@
+Take the length of a link-layer address from struct sockaddr_l2 on zedBSD.
+
+The socket extension computes the length of an AF_PACKET address (the link
+entries getifaddrs() returns) from Linux's struct sockaddr_ll.  zedBSD has
+AF_PACKET and <netpacket/packet.h>, but the address is struct sockaddr_l2
+(<uapi/socket.h>, the same fields with the sl2_ prefix) and there is no
+struct sockaddr_ll, so socket.c does not compile.  zedBSD uses its own
+structure.
+
+--- a/ext/socket/socket.c
++++ b/ext/socket/socket.c
+@@ -1477,7 +1477,10 @@
+         return (socklen_t)sizeof(struct sockaddr_un);
+ #endif
+ 
+-#ifdef AF_PACKET
++#if defined(AF_PACKET) && defined(__ZEDBSD__)
++      case AF_PACKET:
++        return (socklen_t)(offsetof(struct sockaddr_l2, sl2_addr) + ((struct sockaddr_l2 *)addr)->sl2_halen);
++#elif defined(AF_PACKET)
+       case AF_PACKET:
+         return (socklen_t)(offsetof(struct sockaddr_ll, sll_addr) + ((struct sockaddr_ll *)addr)->sll_halen);
+ #endif

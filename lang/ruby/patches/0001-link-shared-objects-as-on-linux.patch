@@ -1,0 +1,39 @@
+Build libruby and the extensions as zedBSD shared objects.
+
+configure knows how to link a shared object only for the systems it names,
+and for any other it links with a bare $(LD): ld then rejects the compiler
+options (-Wl,-rpath, -fstack-protector-strong) and finds no -lm or -lpthread.
+zedBSD links ELF shared objects as Linux does: LDSHARED is $(CC) -shared,
+programs export their symbols for the extensions (-rdynamic), and libruby
+has a SONAME.  The three cases of the Linux family in configure also name
+zedbsd*.
+
+--- a/configure
++++ b/configure
+@@ -31707,7 +31707,7 @@
+ fi
+ 
+ case "$target_os" in #(
+-  linux* | gnu* | k*bsd*-gnu | bsdi* | kopensolaris*-gnu) :
++  linux* | zedbsd* | gnu* | k*bsd*-gnu | bsdi* | kopensolaris*-gnu) :
+ 
+     if test "$rb_cv_binary_elf" = no
+ then :
+@@ -31882,7 +31882,7 @@
+   *) :
+      ;;
+ esac ;; #(
+-  linux* | gnu* | k*bsd*-gnu | netbsd* | bsdi* | kopensolaris*-gnu | haiku*) :
++  linux* | zedbsd* | gnu* | k*bsd*-gnu | netbsd* | bsdi* | kopensolaris*-gnu | haiku*) :
+ 
+ 			: ${LDSHARED='$(CC) -shared'}
+ 			if test "$rb_cv_binary_elf" = yes
+@@ -33133,7 +33133,7 @@
+ 
+ 	LIBRUBY_ALIASES='$(LIBRUBY_SONAME) lib$(RUBY_SO_NAME).$(SOEXT)'
+ 	 ;; #(
+-  linux* | gnu* | k*bsd*-gnu | atheos* | kopensolaris*-gnu | haiku*) :
++  linux* | zedbsd* | gnu* | k*bsd*-gnu | atheos* | kopensolaris*-gnu | haiku*) :
+ 
+ 	# RUBY_APPEND_OPTIONS(LIBRUBY_DLDFLAGS)
+ 	for rb_opt in '-Wl,-soname,$(LIBRUBY_SONAME)' "$LDFLAGS_OPTDIR"; do
