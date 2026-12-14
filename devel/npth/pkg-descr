@@ -1,0 +1,1 @@
+nPth is a portable threads library on top of pthreads, with the blocking system calls made cooperative. GnuPG's agent and dirmngr use it.
