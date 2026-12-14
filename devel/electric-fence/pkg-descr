@@ -1,0 +1,4 @@
+Electric Fence is a malloc() debugger: each allocation is placed against a
+guard page, so a buffer overrun or underrun, or a use of freed memory, stops
+the program at the faulting instruction.  The confidence tests eftest and
+tstheap are installed in PREFIX/libexec/electric-fence.

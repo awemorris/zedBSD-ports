@@ -1,0 +1,3 @@
+nginx is an HTTP and reverse proxy server, a mail proxy server and a generic
+TCP/UDP proxy server.  This build uses poll(2) for events, and has TLS (the
+OpenSSL port), gzip and PCRE2 regular expressions.
