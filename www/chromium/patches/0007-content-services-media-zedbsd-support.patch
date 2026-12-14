@@ -2840,7 +2840,7 @@
    if (signal == SIGBUS || signal == SIGFPE || signal == SIGILL ||
        signal == SIGSEGV) {
 +#if V8_OS_ZEDBSD
-+    internal::itoa_r(static_cast<intptr_t>(info->si_addr), buf, sizeof(buf),
++    internal::itoa_r((intptr_t)(info->si_addr), buf, sizeof(buf),
 +                     16, 12);
 +#else
      internal::itoa_r(reinterpret_cast<intptr_t>(info->si_addr), buf,
