@@ -1,0 +1,31 @@
+Find configfsf.sub and configfsf.guess from the kept original script.
+
+GMP's config.sub and config.guess are wrappers: each finds the FSF script
+next to it by the name it was run as (config.sub -> configfsf.sub).  The
+ports framework (Mk/scripts/autotools.sh) keeps them as config.sub.zports-orig
+and config.guess.zports-orig and runs them under those names for any system
+other than zedBSD, such as configure's sanity check "config.sub sun4", which
+then fails ("Cannot derive configfsf.sub").  The suffix is dropped too.
+
+--- a/config.guess
++++ b/config.guess
+@@ -41,7 +41,7 @@
+ 
+ 
+ # Expect to find configfsf.guess in the same directory as this config.guess
+-configfsf_guess="`echo \"$0\" | sed 's/config.guess$/configfsf.guess/'`"
++configfsf_guess="`echo \"$0\" | sed 's/config.guess\(.zports-orig\)*$/configfsf.guess/'`"
+ if test "$configfsf_guess" = "$0"; then
+   echo "Cannot derive configfsf.guess from $0" 1>&2
+   exit 1
+--- a/config.sub
++++ b/config.sub
+@@ -52,7 +52,7 @@
+ 
+ 
+ # Expect to find configfsf.sub in the same directory as this config.sub
+-configfsf_sub="`echo \"$0\" | sed 's/config.sub$/configfsf.sub/'`"
++configfsf_sub="`echo \"$0\" | sed 's/config.sub\(.zports-orig\)*$/configfsf.sub/'`"
+ if test "$configfsf_sub" = "$0"; then
+   echo "Cannot derive configfsf.sub from $0" 1>&2
+   exit 1
