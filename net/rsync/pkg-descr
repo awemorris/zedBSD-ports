@@ -1,0 +1,2 @@
+rsync copies files and directories locally or over ssh, sending only the
+differences between the source and the destination.
