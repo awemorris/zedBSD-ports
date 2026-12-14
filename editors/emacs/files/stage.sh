@@ -15,11 +15,20 @@ unstripped=$9 libdir=${10}
 
 unset MAKEFLAGS MFLAGS MAKELEVEL MAKEOVERRIDES || true
 
+# The strip of the zedBSD base system (a native build) takes no options.
+strip_file() {
+	if [ "$mode" = cross ]; then
+		"$strip" --strip-unneeded "$1"
+	else
+		"$strip" "$1"
+	fi
+}
+
 cd "$wrksrc"
 if [ "$mode" = cross ]; then
 	emacs="EMACS=$hostdir/src/emacs"
 else
-	emacs=EMACS=./src/emacs
+	emacs="EMACS=$wrksrc/src/emacs"
 fi
 flags="LIBS_TERMCAP=-lcurses LDFLAGS=-L$libdir"
 # shellcheck disable=SC2086
@@ -29,12 +38,12 @@ flags="LIBS_TERMCAP=-lcurses LDFLAGS=-L$libdir"
 
 for f in "$stagedir$prefix"/libexec/emacs/"$version"/*/hexl \
 	"$stagedir$prefix"/libexec/emacs/"$version"/*/movemail; do
-	[ ! -f "$f" ] || "$strip" --strip-unneeded "$f"
+	[ ! -f "$f" ] || strip_file "$f"
 done
 
 mkdir -p "$stagedir$prefix/bin"
 cp -f src/emacs "$unstripped"
 cp -f src/emacs "$stagedir$prefix/bin/emacs-$version"
-"$strip" --strip-unneeded "$stagedir$prefix/bin/emacs-$version"
+strip_file "$stagedir$prefix/bin/emacs-$version"
 chmod 755 "$stagedir$prefix/bin/emacs-$version"
 ln -sf "emacs-$version" "$stagedir$prefix/bin/emacs"

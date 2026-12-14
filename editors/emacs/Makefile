@@ -71,11 +71,16 @@ STAGE_REMOVE = bin/ctags bin/ebrowse bin/etags bin/emacsclient include lib \
 # host's directories.
 BASE_DEPENDS = $(if $(ZPORTS_CROSS),,/lib/libc.so /lib/libutil.so)
 
-BUILD_CMD = sh '$(FILESDIR)/build.sh' '$(if $(ZPORTS_CROSS),cross,native)' \
+# A native build runs the upstream make with the compiler and the paths of the
+# framework (the cc of LOCALBASE, not the base system's minimal one); a cross
+# build gets its environment from the cross files.
+EMACS_NATIVE_ENV = $(if $(ZPORTS_CROSS),,env $(ZPORTS_ENV) )
+
+BUILD_CMD = $(EMACS_NATIVE_ENV)sh '$(FILESDIR)/build.sh' '$(if $(ZPORTS_CROSS),cross,native)' \
 	'$(WRKSRC)' '$(WRKDIR)/host-build' '$(MAKE_CMD)' '$(MAKE_JOBS)' \
 	'$(EMACS_LIBDIR)' '$(CC_FOR_BUILD)'
-STAGE_CMD = sh '$(FILESDIR)/stage.sh' '$(if $(ZPORTS_CROSS),cross,native)' \
+STAGE_CMD = $(EMACS_NATIVE_ENV)sh '$(FILESDIR)/stage.sh' '$(if $(ZPORTS_CROSS),cross,native)' \
 	'$(WRKSRC)' '$(WRKDIR)/host-build' '$(MAKE_CMD)' '$(STAGEDIR)' '$(PREFIX)' \
-	'$(DISTVERSION)' '$(STRIP)' '$(WRKDIR)/emacs.unstripped' '$(EMACS_LIBDIR)'
+	'$(DISTVERSION)' '$(or $(STRIP),strip)' '$(WRKDIR)/emacs.unstripped' '$(EMACS_LIBDIR)'
 
 include ../../Mk/port.mk

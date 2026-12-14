@@ -1,0 +1,11 @@
+The tar of the zedBSD base system has no -h (follow symbolic links).  The
+Lisp, data and etc trees of the emacs source have no symbolic links, so the
+copy to the install directory is the same without it.
+
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -731,3 +731,3 @@
+ 	  printf 'Copying %s to %s...\n' "$$dir" "$$dest" ; \
+-	  (cd $${dir}; tar -chf - . ) \
++	  (cd $${dir}; tar -cf - . ) \
+ 	    | (cd "$${dest}"; umask 022; \
