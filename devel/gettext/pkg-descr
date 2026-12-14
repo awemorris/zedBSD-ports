@@ -1,0 +1,2 @@
+GNU gettext: the tools to extract, merge and compile message catalogs
+(xgettext, msgfmt, msgmerge, ...) and the libintl and libgettextpo libraries.
