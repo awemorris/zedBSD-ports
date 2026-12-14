@@ -1,0 +1,42 @@
+diff -ru a/gettext-runtime/gnulib-lib/getlocalename_l-unsafe.c b/gettext-runtime/gnulib-lib/getlocalename_l-unsafe.c
+--- a/gettext-runtime/gnulib-lib/getlocalename_l-unsafe.c
++++ b/gettext-runtime/gnulib-lib/getlocalename_l-unsafe.c
+@@ -512,6 +512,10 @@
+         }
+       const char *name = querylocale (mask, locale);
+       return (struct string_with_storage) { name, STORAGE_OBJECT };
++#elif defined __ZEDBSD__
++      /* zedBSD: the C library has getlocalename_l (POSIX.1-2024).  */
++      const char *name = getlocalename_l (category, locale);
++      return (struct string_with_storage) { name, STORAGE_OBJECT };
+ #elif defined __NetBSD__
+       /* NetBSD >= 7.0 */
+       #define _LOCALENAME_LEN_MAX 33
+diff -ru a/gettext-runtime/intl/gnulib-lib/getlocalename_l-unsafe.c b/gettext-runtime/intl/gnulib-lib/getlocalename_l-unsafe.c
+--- a/gettext-runtime/intl/gnulib-lib/getlocalename_l-unsafe.c
++++ b/gettext-runtime/intl/gnulib-lib/getlocalename_l-unsafe.c
+@@ -512,6 +512,10 @@
+         }
+       const char *name = querylocale (mask, locale);
+       return (struct string_with_storage) { name, STORAGE_OBJECT };
++#elif defined __ZEDBSD__
++      /* zedBSD: the C library has getlocalename_l (POSIX.1-2024).  */
++      const char *name = getlocalename_l (category, locale);
++      return (struct string_with_storage) { name, STORAGE_OBJECT };
+ #elif defined __NetBSD__
+       /* NetBSD >= 7.0 */
+       #define _LOCALENAME_LEN_MAX 33
+diff -ru a/gettext-tools/gnulib-lib/getlocalename_l-unsafe.c b/gettext-tools/gnulib-lib/getlocalename_l-unsafe.c
+--- a/gettext-tools/gnulib-lib/getlocalename_l-unsafe.c
++++ b/gettext-tools/gnulib-lib/getlocalename_l-unsafe.c
+@@ -512,6 +512,10 @@
+         }
+       const char *name = querylocale (mask, locale);
+       return (struct string_with_storage) { name, STORAGE_OBJECT };
++#elif defined __ZEDBSD__
++      /* zedBSD: the C library has getlocalename_l (POSIX.1-2024).  */
++      const char *name = getlocalename_l (category, locale);
++      return (struct string_with_storage) { name, STORAGE_OBJECT };
+ #elif defined __NetBSD__
+       /* NetBSD >= 7.0 */
+       #define _LOCALENAME_LEN_MAX 33

@@ -30,6 +30,12 @@ CONFIGURE_ARGS = --without-readline --without-icu --without-llvm --with-ssl=open
 	--with-includes='$(LOCALBASE)/include' --with-libraries='$(LOCALBASE)/lib'
 
 # The server's data directory is made by initdb, not by the package.
+# PostgreSQL's Makefile.global makes the generated headers (utils/errcodes.h
+# and others) only when MAKELEVEL is 0, that is, when make was started by a
+# person; a make started by this port's make has the level 1 and the headers
+# are never made.  The build is told it is the outermost make.
+MAKE_ENV = MAKELEVEL=0
+
 STAGE_REMOVE = share/doc
 
 include ../../Mk/port.mk

@@ -1,0 +1,13 @@
+--- a/src/port/strerror.c	2026-12-15 05:46:12.698790819 +0900
++++ b/src/port/strerror.c	2026-12-15 05:46:12.742790676 +0900
+@@ -158,8 +158,10 @@
+ 			return "EFAULT";
+ 		case EFBIG:
+ 			return "EFBIG";
++#ifdef EHOSTDOWN
+ 		case EHOSTDOWN:
+ 			return "EHOSTDOWN";
++#endif
+ 		case EHOSTUNREACH:
+ 			return "EHOSTUNREACH";
+ 		case EIDRM:

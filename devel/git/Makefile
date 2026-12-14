@@ -26,6 +26,7 @@ LIB_DEPENDS = lib/libz.so:archivers/zlib lib/libcurl.so:ftp/curl \
 	lib/libexpat.so:textproc/expat lib/libpcre2-8.so:devel/pcre2 \
 	lib/libssl.so:security/openssl
 RUN_DEPENDS = bin/perl:lang/perl5
+BUILD_DEPENDS = bin/msgfmt:devel/gettext
 
 # Git's Makefile sets its own CC, CFLAGS and LDFLAGS: they are passed on the
 # command line.  AR is llvm-ar: the base ar keeps one of two members of the same
@@ -35,7 +36,7 @@ MAKE_ARGS = prefix='$(PREFIX)' CC='$(CC)' CFLAGS='$(CFLAGS) $(ZPORTS_CPPFLAGS)' 
 	OPENSSLDIR='$(LOCALBASE)' ZLIB_PATH='$(LOCALBASE)' \
 	USE_LIBPCRE2=1 LIBPCREDIR='$(LOCALBASE)' \
 	PERL_PATH='$(PREFIX)/bin/perl' \
-	NO_GETTEXT=1 NO_TCLTK=1 NO_PYTHON=1 NO_INSTALL_HARDLINKS=1 HAVE_DEV_TTY=1 NO_RUST=1 CURL_LIBCURL=-lcurl \
+	NO_TCLTK=1 NO_PYTHON=1 NO_INSTALL_HARDLINKS=1 HAVE_DEV_TTY=1 NO_RUST=1 CURL_LIBCURL=-lcurl \
 	SHELL_PATH=/bin/sh
 
 STAGE_REMOVE = share/git-gui share/gitk share/gitweb share/locale

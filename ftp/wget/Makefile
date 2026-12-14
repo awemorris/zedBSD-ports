@@ -13,8 +13,6 @@ LICENSE_FILE = COPYING
 
 MASTER_SITES = https://ftp.gnu.org/gnu/wget/
 
-CPPFLAGS = -include assert.h
-
 USES = configure gmake
 GNU_CONFIGURE = yes
 LIB_DEPENDS = lib/libssl.so:security/openssl lib/libz.so:archivers/zlib
