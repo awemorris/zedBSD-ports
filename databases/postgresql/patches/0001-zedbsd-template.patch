@@ -1,0 +1,22 @@
+--- a/configure	2026-12-15 02:50:35.503033098 +0900
++++ b/configure	2026-12-15 02:50:35.523033032 +0900
+@@ -3025,7 +3025,7 @@
+   cygwin*|msys*) template=cygwin ;;
+   darwin*) template=darwin ;;
+ dragonfly*) template=netbsd ;;
+- freebsd*) template=freebsd ;;
++ freebsd*|zedbsd*) template=freebsd ;;
+  linux*|gnu*|k*bsd*-gnu)
+            template=linux ;;
+    mingw*) template=win32 ;;
+--- a/configure.ac	2026-12-15 02:50:35.507033085 +0900
++++ b/configure.ac	2026-12-15 02:50:35.523033032 +0900
+@@ -65,7 +65,7 @@
+   cygwin*|msys*) template=cygwin ;;
+   darwin*) template=darwin ;;
+ dragonfly*) template=netbsd ;;
+- freebsd*) template=freebsd ;;
++ freebsd*|zedbsd*) template=freebsd ;;
+  linux*|gnu*|k*bsd*-gnu)
+            template=linux ;;
+    mingw*) template=win32 ;;

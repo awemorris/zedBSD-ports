@@ -1,0 +1,2 @@
+PostgreSQL is an object-relational database server.  This package holds the
+server, the client programs and the client library libpq.
