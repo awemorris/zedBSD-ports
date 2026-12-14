@@ -21,7 +21,7 @@
 
 PORTNAME = emacs
 DISTVERSION = 30.2
-PORTREVISION = 1
+PORTREVISION = 2
 COMMENT = GNU Emacs editor (terminal only)
 WWW = https://www.gnu.org/software/emacs/
 LICENSE = GPL-3.0-or-later

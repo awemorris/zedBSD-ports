@@ -20,9 +20,6 @@ LICENSE_FILE = COPYING
 MASTER_SITES = https://gnupg.org/ftp/gcrypt/gnupg/ https://www.gnupg.org/ftp/gcrypt/gnupg/
 DISTFILES = gnupg-$(DISTVERSION).tar.bz2
 
-# explicit_bzero is declared in <strings.h> of the base system (not <string.h>).
-CPPFLAGS = -include strings.h
-
 USES = configure gmake
 GNU_CONFIGURE = yes
 LIB_DEPENDS = lib/libgpg-error.so:security/libgpg-error \
