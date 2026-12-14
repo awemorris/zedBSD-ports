@@ -1,0 +1,11 @@
+--- a/signal.c
++++ b/signal.c
+@@ -890,7 +890,7 @@
+ # ifdef _WIN32
+ #   define CHECK_STACK_OVERFLOW() check_stack_overflow(sig, 0)
+ # else
+-#   define FAULT_ADDRESS info->si_addr
++#   define FAULT_ADDRESS ((void *)(uintptr_t)(info->si_addr))
+ #   ifdef USE_UCONTEXT_REG
+ #     define CHECK_STACK_OVERFLOW_() check_stack_overflow(sig, (uintptr_t)FAULT_ADDRESS, ctx)
+ #   else
