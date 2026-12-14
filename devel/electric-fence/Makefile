@@ -19,7 +19,8 @@ LICENSE = GPL-2.0-only
 LICENSE_FILE = COPYING
 
 MASTER_SITES = http://deb.debian.org/debian/pool/main/e/electric-fence/
-WRKSRC = $(WRKDIR)/electric-fence-$(DISTVERSION)
+DISTFILES = electric-fence_$(DISTVERSION).tar.gz
+WRKSRC = $(WRKDIR)/electric-fence
 
 # The Makefile's own flags, with the ports' include path added; the tests
 # are linked the same way.

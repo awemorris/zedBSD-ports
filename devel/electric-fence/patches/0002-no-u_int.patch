@@ -1,0 +1,11 @@
+--- a/print.c	2026-12-15 01:07:20.007568321 +0900
++++ b/print.c	2026-12-15 01:07:20.015568296 +0900
+@@ -108,7 +108,7 @@
+ 				}
+ 				break;
+ 			case 'x':
+-				printNumber(va_arg(args, u_int), 0x10);
++				printNumber(va_arg(args, unsigned int), 0x10);
+ 				break;
+ 			case 'c':
+ 			        { /*Cast used, since char gets promoted to int in ... */

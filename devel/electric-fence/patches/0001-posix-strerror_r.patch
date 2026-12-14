@@ -1,0 +1,21 @@
+--- a/page.c	2026-12-15 01:06:42.131683359 +0900
++++ b/page.c	2026-12-15 01:06:42.175683225 +0900
+@@ -37,13 +37,16 @@
+ static const char *
+ stringErrorReport(void)
+ {
+-  char err_message[128];
++  static char err_message[128];
+ #if ( defined(sgi) )
+ 	return strerror(oserror());
+ #elif ( defined(_AIX) )
+ 	return strerror(errno);
+ #else
+-	return strerror_r(errno,(char *)err_message,128);
++	/* The POSIX strerror_r returns an int and fills the buffer. */
++	if (strerror_r(errno, err_message, sizeof err_message) != 0)
++		return "unknown error";
++	return err_message;
+ #endif
+ }
+ 
