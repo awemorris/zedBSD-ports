@@ -1,0 +1,10 @@
+--- a/auth-shadow.c	2026-12-15 01:35:48.422116769 +0900
++++ b/auth-shadow.c	2026-12-15 01:35:48.458116652 +0900
+@@ -25,6 +25,7 @@
+ #include "includes.h"
+ 
+ #if defined(USE_SHADOW) && defined(HAS_SHADOW_EXPIRE)
++#include <stdio.h>
+ #include <shadow.h>
+ #include <stdarg.h>
+ #include <string.h>

@@ -20,6 +20,7 @@ LICENSE_FILE = LICENCE
 
 MASTER_SITES = https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/
 
+GNU_CONFIGURE = yes
 USES = configure gmake
 LIB_DEPENDS = lib/libssl.so:security/openssl
 # --without-zlib: the protocol works without compression.  --without-pam:
