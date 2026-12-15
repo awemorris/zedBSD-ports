@@ -38,6 +38,25 @@ fi
 export LANG="${CHROMIUM_LOCALE}"
 export LANGUAGE="${CHROMIUM_LANG}"
 
+# Chromium takes its time zone from the Olson ID in TZ (ICU), and falls back
+# to UTC when TZ is empty.  The system keeps the ID in /etc/timezone, so
+# with no TZ set the ID found there is passed on.  A TZ that is already set
+# is kept as it is.  The base system's libc reads only the POSIX form of TZ,
+# so there an Olson ID gives UTC again: the effect is on Chromium alone (the
+# times of JavaScript's Date and Intl), and the times in its log stay UTC.
+# The file's name can be replaced with CHROMIUM_TIMEZONE_FILE, for a test.
+if [ -z "${TZ:-}" ]; then
+	TZ_ID=""
+	if [ -r "${CHROMIUM_TIMEZONE_FILE:-/etc/timezone}" ]; then
+		IFS= read -r TZ_ID < "${CHROMIUM_TIMEZONE_FILE:-/etc/timezone}" || :
+	fi
+	case "$TZ_ID" in
+	"" | /* | *[!A-Za-z0-9/_+-]* | *..*) ;;
+	*) TZ="$TZ_ID"; export TZ ;;
+	esac
+	unset TZ_ID
+fi
+
 # Chromium reads only the last --enable-features, so every feature goes in
 # one list.  On the small riscv64 boards (the VisionFive 2) the compositor
 # keeps tiles outside the viewport only within 500 pixels of it instead of

@@ -45,7 +45,7 @@
 
 PORTNAME = chromium
 DISTVERSION = 158.0.8127.65
-PORTREVISION = 1
+PORTREVISION = 2
 COMMENT = Chromium web browser for the Keiland desktop
 WWW = https://www.chromium.org/
 # Chromium's own files are BSD-3-Clause (LICENSE).  The program also holds
