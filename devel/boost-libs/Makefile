@@ -27,7 +27,7 @@ USES = cxx
 LIB_DEPENDS += lib/libz.so:archivers/zlib
 
 BOOST_LIBRARIES = atomic,charconv,chrono,container,date_time,filesystem,graph,iostreams,json,nowide,program_options,random,regex,serialization,system,thread,timer,url,wave
-B2_ARGS = -j$(MAKE_JOBS) -d1 toolset=clang variant=release link=shared \
+B2_ARGS = -j$(MAKE_JOBS) -d1 --user-config='$(FILESDIR)/user-config.jam' toolset=clang variant=release link=shared \
 	threading=multi runtime-link=shared -sNO_BZIP2=1 -sNO_LZMA=1 -sNO_ZSTD=1 \
 	-sZLIB_INCLUDE='$(LOCALBASE)/include' -sZLIB_LIBRARY_PATH='$(LOCALBASE)/lib' \
 	cflags='$(CFLAGS)' cxxflags='$(CFLAGS)' \
@@ -35,7 +35,7 @@ B2_ARGS = -j$(MAKE_JOBS) -d1 toolset=clang variant=release link=shared \
 
 CONFIGURE_SCRIPT = bootstrap.sh
 CONFIGURE_CMD = cd '$(WRKSRC)' && env $(ZPORTS_ENV) sh ./bootstrap.sh \
-	--with-toolset=clang --prefix='$(PREFIX)' --with-libraries=$(BOOST_LIBRARIES)
+	--with-toolset=clang --without-icu --prefix='$(PREFIX)' --with-libraries=$(BOOST_LIBRARIES)
 BUILD_CMD = cd '$(WRKSRC)' && env $(ZPORTS_ENV) ./b2 $(B2_ARGS) stage
 STAGE_CMD = cd '$(WRKSRC)' && env $(ZPORTS_ENV) ./b2 $(B2_ARGS) \
 	--prefix='$(STAGEDIR)$(PREFIX)' install

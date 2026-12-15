@@ -1,0 +1,4 @@
+# zedBSD-ports devel/boost-libs: b2 takes zedBSD for Linux (patch 0001) and
+# would then give clang --target=x86_64-pc-linux; <triple>none leaves the
+# compiler on its own target, x86_64-unknown-zedbsd.
+using clang : : clang++ : <triple>none ;
