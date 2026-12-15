@@ -1,0 +1,18 @@
+Give Boost.Chrono a thread clock only where the system has one.
+
+POSIX says _POSIX_THREAD_CPUTIME is -1 where the thread CPU-time clocks
+(pthread_getcpuclockid) are not supported.  zedBSD defines it so, and
+Boost.Chrono only asks whether it is defined: thread_clock.hpp then calls
+pthread_getcpuclockid, which zedBSD does not declare.  The value is checked.
+
+--- a/boost/chrono/config.hpp
++++ b/boost/chrono/config.hpp
+@@ -86,7 +86,7 @@
+ #   if defined(CLOCK_MONOTONIC)
+ #      define BOOST_CHRONO_HAS_CLOCK_STEADY
+ #   endif
+-#   if defined(_POSIX_THREAD_CPUTIME) && !defined(BOOST_DISABLE_THREADS)
++#   if defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME - 0 >= 0) && !defined(BOOST_DISABLE_THREADS)
+ #     define BOOST_CHRONO_HAS_THREAD_CLOCK
+ #     define BOOST_CHRONO_THREAD_CLOCK_IS_STEADY true
+ #   endif
