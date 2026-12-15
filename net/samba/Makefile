@@ -24,6 +24,7 @@ CROSS_BUILD = no
 
 USES = configure gmake
 BUILD_DEPENDS = $(LOCALBASE)/bin/python3:lang/python3 \
+	$(LOCALBASE)/lib/perl5/site_perl/5.42.3/Parse/Yapp/Driver.pm:devel/p5-Parse-Yapp \
 	$(LOCALBASE)/bin/perl:lang/perl5 \
 	$(LOCALBASE)/bin/bison:devel/bison $(LOCALBASE)/bin/flex:devel/flex \
 	$(LOCALBASE)/bin/pkgconf:devel/pkgconf

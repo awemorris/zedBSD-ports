@@ -22,7 +22,10 @@ GNU_CONFIGURE = yes
 BUILD_DEPENDS = $(LOCALBASE)/bin/pkgconf:devel/pkgconf
 LIB_DEPENDS = lib/libnettle.so:security/nettle lib/libhogweed.so:security/nettle \
 	lib/libgmp.so:math/gmp lib/libtasn1.so:security/libtasn1
-CONFIGURE_ARGS = --with-included-unistring --without-p11-kit --without-idn \
+# gnulib's test of fflush(stdin) fails here, which makes it swap in its own
+# fseeko.c, and that one does not build on zedBSD ("Please port gnulib
+# fseeko.c").  The system's fseeko is used.
+CONFIGURE_ARGS = gl_cv_func_fflush_stdin=yes --with-included-unistring --without-p11-kit --without-idn \
 	--without-tpm --without-tpm2 --with-zlib=no --with-brotli=no --with-zstd=no \
 	--disable-doc --disable-manpages --disable-tests --disable-cxx \
 	--disable-libdane --disable-valgrind-tests --disable-full-test-suite \

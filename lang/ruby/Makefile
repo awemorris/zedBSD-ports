@@ -27,11 +27,6 @@ LIB_DEPENDS = lib/libssl.so:security/openssl lib/libz.so:archivers/zlib \
 CONFIGURE_ARGS = --enable-shared --disable-install-doc --disable-install-rdoc \
 	--without-gmp --with-openssl-dir='$(LOCALBASE)' --with-opt-dir='$(LOCALBASE)'
 
-# The json extension's SIMD code asks the CPU with __builtin_cpu_supports(),
-# and the compiler runtime of zedBSD has no __cpu_model for it: the extension
-# would not link.  It is built without SIMD.
-MAKE_ENV = JSON_DISABLE_SIMD=1
-
 STAGE_REMOVE = share/man share/ri
 
 include ../../Mk/port.mk

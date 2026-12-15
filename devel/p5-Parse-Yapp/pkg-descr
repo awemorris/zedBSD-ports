@@ -1,0 +1,1 @@
+Parse::Yapp is a Perl parser generator in the manner of yacc: it compiles a grammar into a Perl module that parses with an LALR(1) table.
