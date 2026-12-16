@@ -2911,7 +2911,7 @@
  };
 --- /dev/null
 +++ b/chrome/browser/ui/views/frame/keiland_titlebar_controller.cc
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,434 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -3086,6 +3086,14 @@
 +bool KeilandTitlebarController::FocusLocation() {
 +  if (!titlebar_) {
 +    return false;
++  }
++  // As BrowserView::SetFocusToLocationBar does on Windows and Chrome OS, a
++  // shown window that is not active is not asked to focus the location: the
++  // desktop would carry it out when the window gets the keyboard back, and
++  // select the whole address.  A window not shown yet still asks (the NTP).
++  if (browser_view_ && browser_view_->GetWidget() &&
++      browser_view_->GetWidget()->IsVisible() && !browser_view_->IsActive()) {
++    return true;
 +  }
 +  titlebar_->FocusTitlebarLocation();
 +  return true;

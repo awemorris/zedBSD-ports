@@ -53,7 +53,7 @@
  GLOzone* HeadlessSurfaceFactory::GetGLOzone(
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/BUILD.gn
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,79 @@
 +# Copyright 2026 The Chromium Authors and zedBSD Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -79,6 +79,8 @@
 +    "keiland_input_method_context.h",
 +    "keiland_native_pixmap.cc",
 +    "keiland_native_pixmap.h",
++    "keiland_os_settings_provider.cc",
++    "keiland_os_settings_provider.h",
 +    "keiland_screen.cc",
 +    "keiland_screen.h",
 +    "keiland_surface_factory.cc",
@@ -111,6 +113,7 @@
 +    "//ui/events/platform",
 +    "//ui/gfx",
 +    "//ui/gfx/geometry",
++    "//ui/native_theme",
 +    "//ui/ozone:ozone_base",
 +    "//ui/ozone/common",
 +    "//ui/platform_window",
@@ -1862,7 +1865,7 @@
 +#endif  // UI_OZONE_PLATFORM_KEILAND_KEILAND_TITLEBAR_H_
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/keiland_window.cc
-@@ -0,0 +1,1782 @@
+@@ -0,0 +1,1814 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1877,6 +1880,7 @@
 +#include <fcntl.h>
 +#include <keiland/keiland_key.h>
 +#include <keiland/keiland_window.h>
++#include <keiland/keiland_appearance.h>
 +#include <stdio.h>
 +#include <string.h>
 +#include <sys/mman.h>
@@ -1951,6 +1955,7 @@
 +#include "ui/events/keycodes/keyboard_code_conversion.h"
 +#include "ui/gfx/geometry/point_conversions.h"
 +#include "ui/ozone/platform/keiland/keiland_event_reader.h"
++#include "ui/ozone/platform/keiland/keiland_os_settings_provider.h"
 +#include "ui/ozone/platform/keiland/keiland_screen.h"
 +#include "ui/ozone/platform/keiland/keiland_window_manager.h"
 +#include "ui/platform_window/platform_window_init_properties.h"
@@ -1970,6 +1975,21 @@
 +  }
 +  return std::max(
 +      minimum, static_cast<int>(std::lround(static_cast<double>(pixels) / scale)));
++}
++
++// Hands the desktop's appearance (KL_APPEARANCE_*) on to the theme.
++void ApplyAppearance(unsigned appearance) {
++  if (KeilandOsSettingsProvider* provider =
++          KeilandOsSettingsProvider::GetInstance()) {
++    provider->SetDark(appearance == KL_APPEARANCE_DARK);
++  }
++}
++
++// libkeiland tells a change within the dispatch of the window's connection;
++// the theme is told from a task of its own, outside of it.
++void OnAppearanceChanged(void* data, unsigned appearance) {
++  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&ApplyAppearance, appearance));
 +}
 +
 +// The software compositor's frames are shown by libkeiland's shared memory
@@ -2169,6 +2189,9 @@
 +  if (reader_) {
 +    reader_->StopReading();
 +    reader_.reset();
++  }
++  if (appearance_) {
++    kl_appearance_close(appearance_.ExtractAsDangling());
 +  }
 +  // Before the connection closes; a chooser still open is answered.
 +  file_chooser_.reset();
@@ -2532,6 +2555,17 @@
 +    manager_->SetOverlayCaps(widget_, overlay_caps_);
 +  }
 +
++  // The desktop's appearance, now and when the user changes it; a compositor
++  // without one leaves the theme as it is.
++  kl_appearance* appearance = nullptr;
++  if (kl_appearance_open(display_, &OnAppearanceChanged, nullptr,
++                         &appearance) == 0) {
++    appearance_ = appearance;
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++        FROM_HERE,
++        base::BindOnce(&ApplyAppearance, kl_appearance_get(appearance)));
++  }
++
 +  reader_ = std::make_unique<KeilandEventReader>(
 +      display_, base::SingleThreadTaskRunner::GetCurrentDefault(),
 +      base::BindRepeating(&KeilandWindow::Dispatch,
@@ -2578,7 +2612,8 @@
 +  wl_display_flush(display_);
 +
 +  parent_->AddSubsurfaceChild(this);
-+  widget_ = manager_->AddWindow(this, display_, sub_surface_);
++  widget_ = manager_->AddWindow(this, display_, sub_surface_,
++                                /*transparent=*/true);
 +  delegate_->OnAcceleratedWidgetAvailable(widget_);
 +  return true;
 +}
@@ -3647,7 +3682,7 @@
 +}  // namespace ui
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/keiland_window.h
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,254 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -3671,6 +3706,7 @@
 +#include "ui/platform_window/platform_window.h"
 +#include "ui/platform_window/platform_window_delegate.h"
 +
++struct kl_appearance;
 +struct kl_gpu_buffer_v1;
 +struct kl_window;
 +struct kl_window_event;
@@ -3832,6 +3868,9 @@
 +  raw_ptr<PlatformWindowDelegate> delegate_;
 +  raw_ptr<KeilandWindowManager> manager_;
 +  raw_ptr<kl_window> window_ = nullptr;
++  // The desktop's appearance, watched on the window's connection (a
++  // toplevel's only; nullptr when the compositor has none).
++  raw_ptr<kl_appearance> appearance_ = nullptr;
 +  raw_ptr<KeilandWindow> parent_ = nullptr;
 +  raw_ptr<wl_display> display_ = nullptr;
 +  const bool presents_frames_;
@@ -3900,7 +3939,7 @@
 +#endif  // UI_OZONE_PLATFORM_KEILAND_KEILAND_WINDOW_H_
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/keiland_window_manager.cc
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,219 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -3923,11 +3962,12 @@
 +
 +gfx::AcceleratedWidget KeilandWindowManager::AddWindow(KeilandWindow* window,
 +                                                       wl_display* display,
-+                                                       wl_surface* surface) {
++                                                       wl_surface* surface,
++                                                       bool transparent) {
 +  DCHECK(task_runner_->BelongsToCurrentThread());
 +  base::AutoLock hold(lock_);
 +  const gfx::AcceleratedWidget widget = next_widget_++;
-+  windows_[widget] = Entry{window, display, surface};
++  windows_[widget] = Entry{window, display, surface, transparent};
 +  return widget;
 +}
 +
@@ -4029,6 +4069,12 @@
 +  return true;
 +}
 +
++bool KeilandWindowManager::IsTransparent(gfx::AcceleratedWidget widget) {
++  base::AutoLock hold(lock_);
++  auto it = windows_.find(widget);
++  return it != windows_.end() && it->second.transparent;
++}
++
 +std::vector<uint32_t> KeilandWindowManager::AcquirePixelBuffer(
 +    size_t pixel_count) {
 +  std::vector<uint32_t> buffer;
@@ -4115,7 +4161,7 @@
 +}  // namespace ui
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/keiland_window_manager.h
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,163 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -4160,10 +4206,13 @@
 +
 +  ~KeilandWindowManager();
 +
-+  // On the window's thread.
++  // On the window's thread.  `transparent` is whether what the window shows
++  // is drawn over what is behind it (a popup), and not over a window of its
++  // own.
 +  gfx::AcceleratedWidget AddWindow(KeilandWindow* window,
 +                                   wl_display* display,
-+                                   wl_surface* surface);
++                                   wl_surface* surface,
++                                   bool transparent = false);
 +  void RemoveWindow(gfx::AcceleratedWidget widget);
 +  KeilandWindow* GetWindow(gfx::AcceleratedWidget widget);
 +  KeilandWindow* GetFirstToplevelWindow();
@@ -4181,6 +4230,10 @@
 +  bool GetSurface(gfx::AcceleratedWidget widget,
 +                  wl_display** display,
 +                  wl_surface** surface);
++
++  // On any thread: whether the widget's window is drawn over what is behind
++  // it; false when the widget is not a window of this process.
++  bool IsTransparent(gfx::AcceleratedWidget widget);
 +
 +  // On any thread: acquires a reusable pixel buffer of `pixel_count` words
 +  // for PresentFrame(), avoiding per-frame large allocations and page faults.
@@ -4247,6 +4300,7 @@
 +    raw_ptr<KeilandWindow> window;
 +    raw_ptr<wl_display> display;
 +    raw_ptr<wl_surface> surface;
++    bool transparent = false;
 +    bool has_overlay_caps = false;
 +    OverlayCaps overlay_caps;
 +  };
@@ -4273,7 +4327,7 @@
 +#endif  // UI_OZONE_PLATFORM_KEILAND_KEILAND_WINDOW_MANAGER_H_
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/ozone_platform_keiland.cc
-@@ -0,0 +1,334 @@
+@@ -0,0 +1,338 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -4300,6 +4354,7 @@
 +#include "ui/ozone/common/stub_overlay_manager.h"
 +#include "ui/ozone/platform/keiland/keiland_clipboard.h"
 +#include "ui/ozone/platform/keiland/keiland_input_method_context.h"
++#include "ui/ozone/platform/keiland/keiland_os_settings_provider.h"
 +#include "ui/ozone/platform/keiland/keiland_screen.h"
 +#include "ui/ozone/platform/keiland/keiland_surface_factory.h"
 +#include "ui/ozone/platform/keiland/keiland_window.h"
@@ -4548,6 +4603,7 @@
 +        window_manager_.get());
 +    surface_factory_ =
 +        std::make_unique<KeilandSurfaceFactory>(window_manager_.get());
++    os_settings_provider_ = std::make_unique<KeilandOsSettingsProvider>();
 +    clipboard_ = std::make_unique<KeilandClipboard>(window_manager_.get());
 +    if (!PlatformEventSource::GetInstance()) {
 +      platform_event_source_ = std::make_unique<KeilandPlatformEventSource>();
@@ -4591,6 +4647,8 @@
 + private:
 +  std::unique_ptr<KeyboardLayoutEngine> keyboard_layout_engine_;
 +  std::unique_ptr<KeilandWindowManager> window_manager_;
++  // The windows tell it the desktop's appearance.
++  std::unique_ptr<KeilandOsSettingsProvider> os_settings_provider_;
 +  // After the manager: it goes first, and tells the manager.
 +  std::unique_ptr<KeilandClipboard> clipboard_;
 +  std::unique_ptr<KeilandSurfaceFactory> surface_factory_;
@@ -4630,7 +4688,7 @@
 +#endif  // UI_OZONE_PLATFORM_KEILAND_OZONE_PLATFORM_KEILAND_H_
 --- /dev/null
 +++ b/ui/ozone/platform/keiland/vulkan_implementation_keiland.cc
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,182 @@
 +// Copyright 2026 The Chromium Authors and zedBSD Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -4664,8 +4722,14 @@
 + public:
 +  VulkanSurfaceKeiland(VkInstance vk_instance,
 +                       VkSurfaceKHR vk_surface,
-+                       gfx::AcceleratedWidget widget)
-+      : gpu::VulkanSurface(vk_instance, widget, vk_surface) {}
++                       gfx::AcceleratedWidget widget,
++                       bool prefer_premultiplied_alpha)
++      : gpu::VulkanSurface(vk_instance,
++                           widget,
++                           vk_surface,
++                           UINT64_MAX,
++                           /*vsync_provider=*/nullptr,
++                           prefer_premultiplied_alpha) {}
 +
 +  VulkanSurfaceKeiland(const VulkanSurfaceKeiland&) = delete;
 +  VulkanSurfaceKeiland& operator=(const VulkanSurfaceKeiland&) = delete;
@@ -4734,7 +4798,10 @@
 +    LOG(ERROR) << "vkCreateWaylandSurfaceKHR() failed: " << result;
 +    return nullptr;
 +  }
-+  return std::make_unique<VulkanSurfaceKeiland>(instance, vk_surface, window);
++  // A popup is shown over what is behind it, and its corners and its shadow
++  // are clear: its frames are premultiplied.  A toplevel window is opaque.
++  return std::make_unique<VulkanSurfaceKeiland>(
++      instance, vk_surface, window, manager_->IsTransparent(window));
 +}
 +
 +bool VulkanImplementationKeiland::GetPhysicalDevicePresentationSupport(
@@ -5404,6 +5471,105 @@
 +
 +bool KeilandClipboard::HasText(ClipboardBuffer buffer) const {
 +  return PasteWindow(buffer) != nullptr;
++}
++
++}  // namespace ui
+--- /dev/null
++++ b/ui/ozone/platform/keiland/keiland_os_settings_provider.h
+@@ -0,0 +1,44 @@
++// Copyright 2026 The Chromium Authors and zedBSD Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef UI_OZONE_PLATFORM_KEILAND_KEILAND_OS_SETTINGS_PROVIDER_H_
++#define UI_OZONE_PLATFORM_KEILAND_KEILAND_OS_SETTINGS_PROVIDER_H_
++
++#include "ui/native_theme/native_theme.h"
++#include "ui/native_theme/os_settings_provider.h"
++
++namespace ui {
++
++// Tells the NativeTheme whether the desktop is light or dark, as the user
++// chose in Settings.  The windows learn the appearance from the compositor
++// (kl_appearance) and hand it on with SetDark(); until one has, the desktop
++// states no preference.
++class KeilandOsSettingsProvider : public OsSettingsProvider {
++ public:
++  KeilandOsSettingsProvider();
++
++  KeilandOsSettingsProvider(const KeilandOsSettingsProvider&) = delete;
++  KeilandOsSettingsProvider& operator=(const KeilandOsSettingsProvider&) =
++      delete;
++
++  ~KeilandOsSettingsProvider() override;
++
++  // The platform's provider, nullptr before it is made and after it goes.
++  // On the UI thread.
++  static KeilandOsSettingsProvider* GetInstance();
++
++  // Sets the desktop's appearance, and tells the theme when it changed.
++  void SetDark(bool dark);
++
++  // OsSettingsProvider:
++  NativeTheme::PreferredColorScheme PreferredColorScheme() const override;
++
++ private:
++  NativeTheme::PreferredColorScheme preferred_color_scheme_ =
++      NativeTheme::PreferredColorScheme::kNoPreference;
++};
++
++}  // namespace ui
++
++#endif  // UI_OZONE_PLATFORM_KEILAND_KEILAND_OS_SETTINGS_PROVIDER_H_
+--- /dev/null
++++ b/ui/ozone/platform/keiland/keiland_os_settings_provider.cc
+@@ -0,0 +1,49 @@
++// Copyright 2026 The Chromium Authors and zedBSD Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "ui/ozone/platform/keiland/keiland_os_settings_provider.h"
++
++#include "base/check.h"
++#include "base/check_op.h"
++
++namespace ui {
++
++namespace {
++
++KeilandOsSettingsProvider* g_instance = nullptr;
++
++}  // namespace
++
++KeilandOsSettingsProvider::KeilandOsSettingsProvider() {
++  DCHECK(!g_instance);
++  g_instance = this;
++}
++
++KeilandOsSettingsProvider::~KeilandOsSettingsProvider() {
++  DCHECK_EQ(g_instance, this);
++  g_instance = nullptr;
++}
++
++// static
++KeilandOsSettingsProvider* KeilandOsSettingsProvider::GetInstance() {
++  return g_instance;
++}
++
++void KeilandOsSettingsProvider::SetDark(bool dark) {
++  const NativeTheme::PreferredColorScheme scheme =
++      dark ? NativeTheme::PreferredColorScheme::kDark
++           : NativeTheme::PreferredColorScheme::kLight;
++  if (scheme == preferred_color_scheme_) {
++    return;
++  }
++  preferred_color_scheme_ = scheme;
++  NotifyOnSettingsChanged();
++}
++
++NativeTheme::PreferredColorScheme
++KeilandOsSettingsProvider::PreferredColorScheme() const {
++  return preferred_color_scheme_;
 +}
 +
 +}  // namespace ui
