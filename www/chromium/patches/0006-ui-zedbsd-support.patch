@@ -1470,15 +1470,18 @@
  #include "ui/gfx/geometry/rrect_f.h"
  #include "ui/gfx/geometry/skia_conversions.h"
  #include "ui/gfx/geometry/vector2d.h"
-@@ -722,6 +726,32 @@
+@@ -722,6 +726,35 @@
  }
  
  void BubbleBorder::PaintNoShadow(const View& view, gfx::Canvas* canvas) {
 +#if BUILDFLAG(IS_ZEDBSD)
-+  // The desktop draws no shadow around a popup, and the popup is opaque: a
-+  // line just inside its edge, of the stroke's width that a bubble with a
-+  // shadow has, keeps the bubble apart from the page under it.  The line
-+  // is drawn on whole pixels so that it stays sharp at a fractional scale.
++  // The platform has no window compositing, so a bubble has no shadow, and
++  // the desktop draws none around a popup: a line just inside its edge, of
++  // the stroke's width that a bubble with a shadow has, keeps the bubble
++  // apart from the page under it.  The line is drawn on whole pixels so that
++  // it stays sharp at a fractional scale.  What lies outside the bubble's
++  // rounded corners is cleared below, and a popup's frames are shown over
++  // what is behind it, so the page is seen through the corners.
 +  if (const ui::ColorProvider* color_provider = view.GetColorProvider()) {
 +    gfx::ScopedCanvas scoped(canvas);
 +    const float scale = canvas->UndoDeviceScaleFactor();
