@@ -12,9 +12,13 @@
 # This is a build tool; USES=meson of other ports calls it.  It runs on the
 # build machine, so the port is not cross-built: a cross build of a port
 # that uses Meson takes the host's meson (see Mk/uses/meson.mk).
+#
+# The patch teaches Meson the C compiler and the ar of the base system, which
+# are neither GNU's nor LLVM's.
 
 PORTNAME = meson
 DISTVERSION = 1.12.1
+PORTREVISION = 1
 COMMENT = Build system that writes Ninja files
 WWW = https://mesonbuild.com/
 LICENSE = Apache-2.0

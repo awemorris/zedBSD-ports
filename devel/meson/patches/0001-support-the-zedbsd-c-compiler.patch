@@ -1,0 +1,271 @@
+Support cc, the C compiler of the zedBSD base system.
+
+Meson knows a compiler by what --version prints, and stops at any compiler
+it has no class for.  The zedBSD cc prints "zedBSD cc 0.1" and its target;
+it is neither GCC nor Clang, so it gets a class of its own (id "zcc",
+linker id "ld.zcc") with what it does: the options of the GNU-style
+compilers, the standards C89 to C23, and no link time optimization,
+precompiled headers, sanitizers, coverage, profiles or SIMD options.  Its
+linker is inside the compiler and has no --version, --as-needed,
+--no-undefined or --fatal-warnings, so it is not asked for its name.  There
+is no C++ compiler.
+
+The base system's ar has no --version either and prints its usage with the
+status 2; it is an ar like the others.
+
+--- a/mesonbuild/compilers/c.py
++++ b/mesonbuild/compilers/c.py
+@@ -30,6 +30,7 @@
+ from .mixins.metrowerks import MetrowerksCompiler
+ from .mixins.metrowerks import mwccarm_instruction_set_args, mwcceppc_instruction_set_args
+ from .mixins.tasking import TaskingCompiler
++from .mixins.zcc import ZccCompiler
+ from .compilers import (
+     gnu_winlibs,
+     msvc_winlibs,
+@@ -280,6 +281,44 @@
+         return ['-fpch-preprocess', '-include', os.path.basename(header)]
+ 
+ 
++class ZccCCompiler(ZccCompiler, CCompiler):
++
++    """The C compiler of the zedBSD base system."""
++
++    def __init__(self, ccache: T.List[str], exelist: T.List[str], version: str, for_machine: MachineChoice,
++                 env: Environment, linker: T.Optional['DynamicLinker'] = None,
++                 defines: T.Optional[T.Dict[str, str]] = None,
++                 full_version: T.Optional[str] = None):
++        CCompiler.__init__(self, ccache, exelist, version, for_machine, env, linker=linker, full_version=full_version)
++        ZccCompiler.__init__(self, defines)
++        # -Wextra is accepted and adds no warning; -Wpedantic would be ignored
++        # too, the option that warns is -pedantic.
++        default_warn_args = ['-Wall']
++        self.warn_args = {'0': [],
++                          '1': default_warn_args,
++                          '2': default_warn_args + ['-Wextra'],
++                          '3': default_warn_args + ['-Wextra', '-pedantic'],
++                          'everything': default_warn_args + ['-Wextra', '-pedantic', '-Wunknown-pragmas']}
++
++    def get_options(self) -> 'MutableKeyedOptionDictType':
++        opts = super().get_options()
++        stds = ['c89', 'c90', 'c99', 'c1x', 'c11', 'c17', 'c18', 'c2x', 'c23']
++        key = self.form_compileropt_key('std')
++        std_opt = opts[key]
++        assert isinstance(std_opt, options.UserStdOption), 'for mypy'
++        std_opt.set_versions(stds, gnu=True)
++        std_opt.set_versions(['iso9899:1990', 'iso9899:1999', 'iso9899:2011', 'iso9899:2017',
++                              'iso9899:2018', 'iso9899:2024'])
++        return opts
++
++    def get_option_std_args(self, target: BuildTarget, subproject: T.Optional[str] = None) -> T.List[str]:
++        std = self.get_compileropt_value('std', target, subproject)
++        assert isinstance(std, str)
++        if std != 'none':
++            return ['-std=' + std]
++        return []
++
++
+ class PGICCompiler(PGICompiler, CCompiler):
+     def __init__(self, ccache: T.List[str], exelist: T.List[str], version: str, for_machine: MachineChoice,
+                  env: Environment, linker: T.Optional['DynamicLinker'] = None,
+--- a/mesonbuild/compilers/detect.py
++++ b/mesonbuild/compilers/detect.py
+@@ -266,6 +266,8 @@
+             return linkers.AIXArLinker(linker, env)
+         if p.returncode == 1 and err.startswith('ar: bad option: --'): # Solaris
+             return linkers.ArLinker(compiler.for_machine, linker, env)
++        if p.returncode == 2 and err.startswith('usage: ar -'): # zedBSD
++            return linkers.ArLinker(compiler.for_machine, linker, env)
+         if p.returncode == 1 and err.startswith('emxomfar'):
+             return linkers.EmxomfArLinker(compiler.for_machine, linker, env)
+     _handle_exceptions(popen_exceptions, trials, 'linker')
+@@ -349,6 +351,25 @@
+         full_version = out.split('\n', 1)[0]
+         version = search_version(out)
+ 
++        # The C compiler of the zedBSD base system: "zedBSD cc 0.1" and then the
++        # target.  The name is the one the compiler was called by, so look
++        # before the names of the other compilers.
++        if lang == 'c' and re.match(r'zedBSD \S+ \d+\.\d', full_version):
++            cls = c.ZccCCompiler
++            env.add_lang_args(cls.language, cls, for_machine)
++            # The linker is a part of the compiler: it has the version of the
++            # compiler, and choosing another one is an error.
++            value = env.lookup_binary_entry(for_machine, cls.language + '_ld')
++            if value is not None:
++                cls.use_linker_args(value[0], version)
++            linker = linkers.ZccDynamicLinker(
++                compiler, env, for_machine, cls.LINKER_OPTION_STYLE, [], version=version)
++            # -nostdinc: a cross compiler asks for a sysroot otherwise.
++            defines = _get_gnu_compiler_defines(compiler + ['-nostdinc'], lang)
++            return cls(
++                ccache, compiler, version, for_machine, env,
++                defines=defines, full_version=full_version, linker=linker)
++
+         guess_gcc_or_lcc: T.Optional[str] = None
+         if 'Free Software Foundation' in out or out.startswith('xt-'):
+             guess_gcc_or_lcc = 'gcc'
+--- /dev/null
++++ b/mesonbuild/compilers/mixins/zcc.py
+@@ -0,0 +1,119 @@
++# SPDX-License-Identifier: Apache-2.0
++# Copyright (C) 2026 Awe Morris
++
++from __future__ import annotations
++
++"""Provides a mixin for cc, the C compiler of the zedBSD base system."""
++
++import os
++import typing as T
++
++from ... import mesonlib
++from ...options import OptionKey
++from .gnu import GnuLikeCompiler, gnu_optimization_args
++
++if T.TYPE_CHECKING:
++    from ...build import BuildTarget
++
++
++class ZccCompiler(GnuLikeCompiler):
++
++    """The C compiler of the zedBSD base system.
++
++    Its command line has the options of the GNU-style compilers, but it is
++    neither GCC nor Clang: it does no link time optimization, makes no
++    precompiled headers and no instrumented code (sanitizers, profiles,
++    coverage), and it has no SIMD options.  Every -W and -f option it does not
++    know is accepted and ignored, except the -f options that ask for another
++    meaning of the program, which are errors.
++    """
++
++    id = 'zcc'
++
++    def __init__(self, defines: T.Optional[T.Dict[str, str]] = None):
++        super().__init__()
++        self.defines = defines or {}
++        # b_lundef and b_asneeded are left out too: the linker has neither
++        # --no-undefined nor --as-needed.
++        self.base_options = {OptionKey(o) for o in ['b_ndebug', 'b_staticpic', 'b_pie']}
++        # .s and .S are assembly sources; .sx is not a suffix it knows.
++        self.can_compile_suffixes.discard('sx')
++
++    def has_builtin_define(self, define: str) -> bool:
++        return define in self.defines
++
++    def get_builtin_define(self, define: str) -> T.Optional[str]:
++        return self.defines.get(define)
++
++    def get_optimization_args(self, optimization_level: str) -> T.List[str]:
++        # Every level except -O0 is the one level there is.
++        return gnu_optimization_args[optimization_level]
++
++    def get_instruction_set_args(self, instruction_set: str) -> T.Optional[T.List[str]]:
++        # No -msse, -mavx or -mfpu= and no headers of intrinsic functions.
++        return None
++
++    def get_pch_suffix(self) -> str:
++        # Never used: there is no b_pch.
++        return 'gch'
++
++    def get_compile_only_args(self) -> T.List[str]:
++        # -E and -c together are an error, -E does not win.
++        if self.mode == 'PREPROCESSOR':
++            return []
++        return super().get_compile_only_args()
++
++    def openmp_flags(self) -> T.List[str]:
++        # Accepted, but _OPENMP is not defined and the directives are not
++        # translated, so that dependency('openmp') is not found.
++        return ['-fopenmp']
++
++    def get_lto_compile_args(self, *, target: T.Optional[BuildTarget] = None, threads: int = 0,
++                             mode: str = 'default') -> T.List[str]:
++        # -flto is accepted and ignored.
++        return []
++
++    def get_coverage_args(self) -> T.List[str]:
++        raise mesonlib.MesonException('The zedBSD C compiler does not support coverage.')
++
++    def get_profile_generate_args(self) -> T.List[str]:
++        raise mesonlib.MesonException('The zedBSD C compiler does not support profiles.')
++
++    def get_profile_use_args(self) -> T.List[str]:
++        raise mesonlib.MesonException('The zedBSD C compiler does not support profiles.')
++
++    def get_has_func_attribute_extra_args(self, name: str) -> T.List[str]:
++        # An unknown attribute is only a warning, and there is no
++        # -Werror=attributes.
++        return ['-Werror']
++
++    def get_default_include_dirs(self) -> T.List[str]:
++        # -v does not list the directories.  They are only used to drop an
++        # -isystem of a standard directory, which does no harm here.
++        return []
++
++    def _get_sysroot(self) -> T.Optional[str]:
++        """The last --sysroot of the command, '' in a native build without one."""
++        args = (self.get_exelist(ccache=False) + self.get_external_compile_args() +
++                self.get_external_link_args())
++        sysroot: T.Optional[str] = None if self.is_cross else ''
++        for i, arg in enumerate(args):
++            if arg.startswith('--sysroot='):
++                sysroot = arg[len('--sysroot='):]
++            elif arg == '--sysroot' and i + 1 < len(args):
++                sysroot = args[i + 1]
++        return sysroot
++
++    def get_compiler_dirs(self, name: str) -> T.List[str]:
++        # There is no --print-search-dirs, but the directories are fixed.
++        sysroot = self._get_sysroot()
++        if name != 'libraries' or sysroot is None:
++            return []
++        dirs = [sysroot + d for d in ('/usr/lib', '/lib')]
++        return [d for d in dirs if os.path.isdir(d)]
++
++    @classmethod
++    def use_linker_args(cls, linker: str, version: str) -> T.List[str]:
++        # -fuse-ld= would be accepted and ignored.
++        raise mesonlib.MesonException(
++            f'The zedBSD C compiler always links with its own linker, not {linker}.')
+--- a/mesonbuild/linkers/linkers.py
++++ b/mesonbuild/linkers/linkers.py
+@@ -1014,6 +1014,39 @@
+         return self._apply_prefix(['--thinlto-cache-dir=' + path])
+ 
+ 
++class ZccDynamicLinker(GnuLikeDynamicLinkerMixin, PosixDynamicLinkerMixin, DynamicLinker):
++
++    """Representation of the linker inside the C compiler of the zedBSD base system.
++
++    It takes the usual options of a GNU-style linker through -Wl, but an
++    option it does not know is an error, and there are no --as-needed,
++    --no-undefined, --fatal-warnings and -O.  A shared object may leave names
++    undefined; an executable may not.
++    """
++
++    id = 'ld.zcc'
++
++    _OPTIMIZATION_ARGS = DynamicLinker._OPTIMIZATION_ARGS
++
++    def get_lto_args(self) -> T.List[str]:
++        return []
++
++    def get_accepts_rsp(self) -> bool:
++        return False
++
++    def get_asneeded_args(self) -> T.List[str]:
++        return []
++
++    def no_undefined_args(self) -> T.List[str]:
++        return []
++
++    def fatal_warnings(self) -> T.List[str]:
++        return []
++
++    def export_dynamic_args(self) -> T.List[str]:
++        return self._apply_prefix('--export-dynamic')
++
++
+ class LLVMDynamicLinker(GnuLikeDynamicLinkerMixin, PosixDynamicLinkerMixin, DynamicLinker):
+ 
+     """Representation of LLVM's ld.lld linker.
