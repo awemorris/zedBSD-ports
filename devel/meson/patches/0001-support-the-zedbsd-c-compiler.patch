@@ -4,15 +4,33 @@ Meson knows a compiler by what --version prints, and stops at any compiler
 it has no class for.  The zedBSD cc prints "zedBSD cc 0.1" and its target;
 it is neither GCC nor Clang, so it gets a class of its own (id "zcc",
 linker id "ld.zcc") with what it does: the options of the GNU-style
-compilers, the standards C89 to C23, and no link time optimization,
-precompiled headers, sanitizers, coverage, profiles or SIMD options.  Its
-linker is inside the compiler and has no --version, --as-needed,
---no-undefined or --fatal-warnings, so it is not asked for its name.  There
-is no C++ compiler.
+compilers and the standards C89 to C23.  There is no C++ compiler.
+
+It has no sanitizers, coverage, profiles or SIMD options: b_sanitize,
+b_coverage and b_pgo are errors.  b_lto has no effect and is warned of, and
+precompiled headers are not used.
+
+Its linker is inside the compiler and has no --version, --as-needed,
+--no-undefined or --fatal-warnings, so it is not asked for its name.
+b_lundef, which USES=meson turns on, therefore checks nothing with it: a
+shared library with undefined names is made without an error.
 
 The base system's ar has no --version either and prints its usage with the
 status 2; it is an ar like the others.
 
+--- a/mesonbuild/backend/backends.py
++++ b/mesonbuild/backend/backends.py
+@@ -964,6 +964,10 @@
+         return pch_rel_to_build
+ 
+     def target_uses_pch(self, target: build.BuildTarget) -> bool:
++        # The zedBSD C compiler makes no precompiled headers.  b_pch may still
++        # be set, by the compiler of the build machine in a cross build.
++        if any(c.id == 'zcc' and target.pch.get(l) for l, c in target.compilers.items()):
++            return False
+         try:
+             return T.cast('bool', self.get_target_option(target, 'b_pch'))
+         except (KeyError, AttributeError):
 --- a/mesonbuild/compilers/c.py
 +++ b/mesonbuild/compilers/c.py
 @@ -30,6 +30,7 @@
@@ -79,15 +97,18 @@ status 2; it is an ar like the others.
          if p.returncode == 1 and err.startswith('emxomfar'):
              return linkers.EmxomfArLinker(compiler.for_machine, linker, env)
      _handle_exceptions(popen_exceptions, trials, 'linker')
-@@ -349,6 +351,25 @@
+@@ -349,6 +351,28 @@
          full_version = out.split('\n', 1)[0]
          version = search_version(out)
  
 +        # The C compiler of the zedBSD base system: "zedBSD cc 0.1" and then the
 +        # target.  The name is the one the compiler was called by, so look
-+        # before the names of the other compilers.
-+        if lang == 'c' and re.match(r'zedBSD \S+ \d+\.\d', full_version):
++        # before the names of the other compilers, and take the version after
++        # it: the name may have a number too.
++        zcc_match = re.match(r'zedBSD \S+ (\d+(?:\.\d+)+)', full_version)
++        if lang == 'c' and zcc_match:
 +            cls = c.ZccCCompiler
++            version = zcc_match.group(1)
 +            env.add_lang_args(cls.language, cls, for_machine)
 +            # The linker is a part of the compiler: it has the version of the
 +            # compiler, and choosing another one is an error.
@@ -107,7 +128,7 @@ status 2; it is an ar like the others.
              guess_gcc_or_lcc = 'gcc'
 --- /dev/null
 +++ b/mesonbuild/compilers/mixins/zcc.py
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,128 @@
 +# SPDX-License-Identifier: Apache-2.0
 +# Copyright (C) 2026 Awe Morris
 +
@@ -119,6 +140,7 @@ status 2; it is an ar like the others.
 +import typing as T
 +
 +from ... import mesonlib
++from ... import mlog
 +from ...options import OptionKey
 +from .gnu import GnuLikeCompiler, gnu_optimization_args
 +
@@ -143,9 +165,14 @@ status 2; it is an ar like the others.
 +    def __init__(self, defines: T.Optional[T.Dict[str, str]] = None):
 +        super().__init__()
 +        self.defines = defines or {}
-+        # b_lundef and b_asneeded are left out too: the linker has neither
-+        # --no-undefined nor --as-needed.
-+        self.base_options = {OptionKey(o) for o in ['b_ndebug', 'b_staticpic', 'b_pie']}
++        # b_sanitize, b_coverage and b_pgo are here to be refused: Meson
++        # ignores an option that no compiler lists without a word.  b_lto is
++        # here to be warned of.  b_lundef and b_asneeded are left out: the
++        # linker has neither --no-undefined nor --as-needed, so names that a
++        # shared library leaves undefined are not found at its link.
++        self.base_options = {
++            OptionKey(o) for o in ['b_ndebug', 'b_staticpic', 'b_pie', 'b_lto',
++                                   'b_sanitize', 'b_coverage', 'b_pgo']}
 +        # .s and .S are assembly sources; .sx is not a suffix it knows.
 +        self.can_compile_suffixes.discard('sx')
 +
@@ -164,7 +191,7 @@ status 2; it is an ar like the others.
 +        return None
 +
 +    def get_pch_suffix(self) -> str:
-+        # Never used: there is no b_pch.
++        # Never used: the backends make no precompiled headers for it.
 +        return 'gch'
 +
 +    def get_compile_only_args(self) -> T.List[str]:
@@ -174,13 +201,16 @@ status 2; it is an ar like the others.
 +        return super().get_compile_only_args()
 +
 +    def openmp_flags(self) -> T.List[str]:
-+        # Accepted, but _OPENMP is not defined and the directives are not
-+        # translated, so that dependency('openmp') is not found.
++        # Always accepted.  A version that does not translate the directives
++        # does not define _OPENMP, and dependency('openmp') is then not found.
 +        return ['-fopenmp']
 +
 +    def get_lto_compile_args(self, *, target: T.Optional[BuildTarget] = None, threads: int = 0,
 +                             mode: str = 'default') -> T.List[str]:
-+        # -flto is accepted and ignored.
++        # -flto is accepted and ignored.  The program is the same without it,
++        # so a project that turns b_lto on is still built.
++        mlog.warning('The zedBSD C compiler does no link time optimization: b_lto has no effect.',
++                     once=True, fatal=False)
 +        return []
 +
 +    def get_coverage_args(self) -> T.List[str]:
