@@ -129,6 +129,15 @@ name with `make show-portname`).  `flatsize` is the bytes of the regular
 files under `PREFIX`.  `+MANIFEST` lists the files with their modes and
 SHA-256 digests.  A value does not contain a newline.
 
+`make stage` also creates `PREFIX/share/licenses/NAME/+LICENSE` (see
+`licenses(5)`), even when `LICENSE_FILE` is empty, with `name`, `version`
+(`DISTVERSION`, without `_REVISION`), `license`, optional `www`, and `files`
+(the basenames copied from `LICENSE_FILE`), so the license index is
+included in the package.  `LICENSE` must be an SPDX license expression (for
+example `0BSD AND GPL-2.0-or-later`, or `LicenseRef-NAME` when not on the
+SPDX list).  Packages that have already been published are not rebuilt for
+this index; they pick it up the next time they are updated.
+
 ## The records of what is installed
 
 `make install` writes a record for each port in `PKG_DBDIR` (default
