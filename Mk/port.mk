@@ -19,6 +19,7 @@
 #                            raised when its patches or Makefile change
 #   COMMENT WWW              one line about it, and its home
 #   LICENSE LICENSE_FILE     the SPDX expression, and the files in WRKSRC
+#                            (staged in share/licenses/PORTNAME with +LICENSE)
 #   MASTER_SITES             where DISTFILES are (tried in order)
 #   DISTFILES                the archives (default PORTNAME-DISTVERSION.tar.gz);
 #                            their size and SHA-256 are in distinfo
@@ -342,16 +343,19 @@ $(COOKIE_BUILD): $(COOKIE_CONFIGURE)
 	$(BUILD_CMD)
 	@touch '$@'
 
-# The upstream install into the stage, the paths the port drops, and the
-# manifest of what is left (what install copies and uninstall removes).
+# The upstream install into the stage, the paths the port drops, the
+# license files and +LICENSE index, and the manifest of what is left (what
+# install copies and uninstall removes).  A Makefile change re-runs stage
+# (not build) because LICENSE, LICENSE_FILE, WWW or STAGE_REMOVE may change.
 stage: $(COOKIE_STAGE)
-$(COOKIE_STAGE): $(COOKIE_BUILD)
+$(COOKIE_STAGE): $(COOKIE_BUILD) $(MASTERDIR)/Makefile
 	@echo "===> Staging $(PKGNAME)"
 	@umask 022 && rm -rf '$(STAGEDIR)' && mkdir -p '$(STAGEDIR)'
 	umask 022 && $(STAGE_CMD)
 	$(if $(strip $(POST_STAGE_CMD)),umask 022 && $(POST_STAGE_CMD),@:)
 	@sh '$(SCRIPTSDIR)/stage.sh' '$(STAGEDIR)' '$(PREFIX)' '$(SHA256)' '$(STAGE_MANIFEST)' \
-		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' $(STAGE_REMOVE)
+		'$(LICENSE_FILE)' '$(WRKSRC)' '$(PORTNAME)' '$(DISTVERSION)' '$(LICENSE)' '$(WWW)' \
+		$(STAGE_REMOVE)
 	@touch '$@'
 
 # The package's description (+META), made from the stage.  It is a file: made
