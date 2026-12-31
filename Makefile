@@ -87,10 +87,11 @@ UPLOAD_DRY_RUN ?= no
 INDEX_BASE_ABI ?= no
 
 # make publish (on the build host, see Mk/scripts/publish.sh): the zedBSD
-# tree whose cross toolchain builds the packages, its platform (the name of
+# tree whose cross toolchain builds the packages (it has no default: give it
+# on the command line or in local.mk), its platform (the name of
 # `make PLATFORM=` there; x86_64 for ARCH x86_64, required for another
 # ARCH), and yes to only print the ports that would be published.
-ZEDBSD_TREE ?= /home/awe/zedBSD
+ZEDBSD_TREE ?=
 ZEDBSD_PLATFORM ?=
 PUBLISH_DRY_RUN ?= no
 

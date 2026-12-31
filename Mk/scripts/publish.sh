@@ -51,7 +51,7 @@
 #
 #   PORTSDIR           the ports tree (set by the top Makefile)
 #   ARCH               the architecture (see 1)
-#   ZEDBSD_TREE        the zedBSD tree (default /home/awe/zedBSD)
+#   ZEDBSD_TREE        the zedBSD tree; needed unless ZEDBSD_CROSS_ENV names the file
 #   ZEDBSD_PLATFORM    the platform of the tree's `make PLATFORM=` (see 1)
 #   ZEDBSD_CROSS_ENV   the environment file (default: see 1)
 #   PUBLISH_DRY_RUN    yes: print the ports that would be published, in
@@ -76,7 +76,7 @@ portsdir=${PORTSDIR:-}
 [ -n "$portsdir" ] || die "PORTSDIR is not set (run make publish)"
 make_cmd=${MAKE:-make}
 arch=${ARCH:-}
-tree=${ZEDBSD_TREE:-/home/awe/zedBSD}
+tree=${ZEDBSD_TREE:-}
 platform=${ZEDBSD_PLATFORM:-}
 cross_env=${ZEDBSD_CROSS_ENV:-}
 dry=${PUBLISH_DRY_RUN:-no}
@@ -87,6 +87,7 @@ case $dry in yes|no) ;; *) die "PUBLISH_DRY_RUN is yes or no, not '$dry'" ;; esa
 
 # 1. The environment file and ARCH.
 if [ -z "$cross_env" ]; then
+	[ -n "$tree" ] || die "set ZEDBSD_TREE to the zedBSD tree (on the command line or in local.mk)"
 	if [ -z "$platform" ]; then
 		case ${arch:-x86_64} in
 		x86_64) platform=x86_64 ;;

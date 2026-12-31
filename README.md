@@ -329,12 +329,13 @@ zedBSD itself and not for a contributor's checkout: it publishes.  It is
 `Mk/scripts/publish.sh`, which says in its header what it does in detail.
 
 ```
-cd /home/awe/zedBSD-ports
-make publish ARCH=x86_64
+cd $HOME/zedBSD-ports
+make publish ARCH=x86_64 ZEDBSD_TREE=$HOME/zedBSD
 ```
 
 - The environment file is `$(ZEDBSD_TREE)/build/<platform>/cross/environment.sh`
-  (`ZEDBSD_TREE` defaults to `/home/awe/zedBSD`; `ZEDBSD_PLATFORM` defaults to
+  (`ZEDBSD_TREE` has no default: give it on the command line, or once in
+  `local.mk`; `ZEDBSD_PLATFORM` defaults to
   `x86_64` for `ARCH=x86_64` and must be given for another `ARCH`).
   `ZEDBSD_CROSS_ENV` names another file.  The script does not make it: it stops
   and says to run `make PLATFORM=<platform> toolchain-cached sysroot cross-env`
@@ -365,7 +366,7 @@ read (the administrator makes it, mode 600, with `export R2_ACCESS_KEY_ID=...`
 lines; this tree does not contain or create it).  In that user's crontab:
 
 ```
-17 3 * * * . /etc/zedbsd-ports-publish.env && cd /home/awe/zedBSD-ports && make publish ARCH=x86_64 >> "$HOME/zedbsd-ports-publish.log" 2>&1
+17 3 * * * . /etc/zedbsd-ports-publish.env && cd "$HOME/zedBSD-ports" && make publish ARCH=x86_64 ZEDBSD_TREE="$HOME/zedBSD" >> "$HOME/zedbsd-ports-publish.log" 2>&1
 ```
 
 The zedBSD tree's cross environment is not made by `make publish`: the build
