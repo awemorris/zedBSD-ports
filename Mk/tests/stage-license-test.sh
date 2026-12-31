@@ -4,14 +4,16 @@
 #
 # Runs stage.sh against staged trees and fake WRKSRC directories, then
 # checks the resulting share/licenses/NAME directory with zedBSD's
-# rootfs-licenses.py when present.
+# rootfs-licenses.py.  ROOTFS_LICENSES names that program
+# (mk/tools/rootfs-licenses.py of a zedBSD tree); without it those checks are
+# skipped.
 #
 # Usage: sh stage-license-test.sh [shell]   (the shell defaults to sh)
 
 SH=${1:-sh}
 HERE=$(cd "$(dirname "$0")" && pwd)
 STAGE_SH=${STAGE_SH:-$HERE/../scripts/stage.sh}
-ROOTFS_LICENSES=${ROOTFS_LICENSES:-/home/awe/zedBSD/mk/tools/rootfs-licenses.py}
+ROOTFS_LICENSES=${ROOTFS_LICENSES:-}
 PYTHON=${PYTHON:-/usr/bin/python3}
 
 if [ ! -x "$PYTHON" ]; then
