@@ -15,7 +15,7 @@ zedBSD (see Cross building, last).
 The base system has no compiler.  Install one before building on zedBSD:
 
 ```
-su -c 'pkg install clang'   # or: sudo pkg install clang
+su -c 'sysinst install clang'   # or: sudo sysinst install clang
 ```
 
 This installs `lang/clang` (`cc`, `c++`, `clang`, `clang++`, `ld`) and its
