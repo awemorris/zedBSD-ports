@@ -1,0 +1,117 @@
+diff --git a/third_party/skia/src/ports/SkFontMgr_custom.cpp b/third_party/skia/src/ports/SkFontMgr_custom.cpp
+--- a/third_party/skia/src/ports/SkFontMgr_custom.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_custom.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include <array>
+ #include <cstdlib>
++#include <cstring>
+ #include <limits>
+ #include <memory>
+ 
+@@ -216,6 +217,24 @@
+         return nullptr;
+     };
+ 
++    // An emoji is drawn with the color font, before the text fonts that have a glyph of their own
++    // for some of them.  For any other character, and for an emoji whose text form is asked for,
++    // the color font is the last one tried.
++    bool prefer_color = character >= 0x1F000 && character <= 0x1FFFF;
++    for (int k = 0; k < bcp47Count; ++k) {
++        if (bcp47[k] && strcmp(bcp47[k], "und-Zsye") == 0) {
++            prefer_color = true;
++        } else if (bcp47[k] && strcmp(bcp47[k], "und-Zsym") == 0) {
++            prefer_color = false;
++        }
++    }
++    sk_sp<SkFontStyleSet> colorSet(this->onMatchFamily("Noto Color Emoji"));
++    if (prefer_color) {
++        if (sk_sp<SkTypeface> tf = match_set(colorSet.get())) {
++            return tf;
++        }
++    }
++
+     bool prefer_ja = false;
+     bool explicit_non_ja_cjk = false;
+     for (int k = 0; k < bcp47Count; ++k) {
+@@ -261,7 +280,7 @@
+         return tf;
+     }
+     for (int i = 0; i < fFamilies.size(); ++i) {
+-        if (fFamilies[i].get() == fDefaultFamily.get()) {
++        if (fFamilies[i].get() == fDefaultFamily.get() || fFamilies[i].get() == colorSet.get()) {
+             continue;
+         }
+         sk_sp<SkTypeface> tf(fFamilies[i]->matchStyle(style));
+@@ -275,6 +294,9 @@
+             }
+         }
+     }
++    if (sk_sp<SkTypeface> tf = match_set(colorSet.get())) {
++        return tf;
++    }
+ #endif
+     return nullptr;
+ }
+diff --git a/third_party/skia/src/ports/SkFontMgr_custom_directory.cpp b/third_party/skia/src/ports/SkFontMgr_custom_directory.cpp
+--- a/third_party/skia/src/ports/SkFontMgr_custom_directory.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_custom_directory.cpp
+@@ -14,6 +14,11 @@
+ #include "src/ports/SkTypeface_FreeType.h"
+ #include "src/utils/SkOSPath.h"
+ 
++#if defined(__ZEDBSD__)
++#include "include/core/SkFontArguments.h"
++#include "include/ports/SkTypeface_fontations.h"
++#endif
++
+ class DirectorySystemFontLoader : public SkFontMgr_Custom::SystemFontLoader {
+ public:
+     DirectorySystemFontLoader(const char* dir) : fBaseDirectory(dir) { }
+@@ -45,6 +50,34 @@
+         return nullptr;
+     }
+ 
++#if defined(__ZEDBSD__)
++    // Loads a face whose glyphs are color bitmaps (the emoji font).  This build's FreeType has no
++    // support for embedded bitmaps and refuses such a face; Fontations reads it.
++    static void load_color_bitmap_face(const SkString& filename, int faceIndex,
++                                       SkFontMgr_Custom::Families* families)
++    {
++        std::unique_ptr<SkStreamAsset> stream = SkStream::MakeFromFile(filename.c_str());
++        if (!stream) {
++            return;
++        }
++        sk_sp<SkTypeface> face = SkTypeface_Make_Fontations(
++                std::move(stream), SkFontArguments().setCollectionIndex(faceIndex));
++        if (!face || (face->getTableSize(SkSetFourByteTag('C', 'B', 'D', 'T')) == 0 &&
++                      face->getTableSize(SkSetFourByteTag('s', 'b', 'i', 'x')) == 0)) {
++            return;
++        }
++
++        SkString familyName;
++        face->getFamilyName(&familyName);
++        SkFontStyleSet_Custom* addTo = find_family(*families, familyName.c_str());
++        if (nullptr == addTo) {
++            addTo = new SkFontStyleSet_Custom(familyName);
++            families->push_back().reset(addTo);
++        }
++        addTo->appendTypeface(std::move(face));
++    }
++#endif
++
+     static void load_directory_fonts(const SkFontScanner* scanner,
+                                      const SkString& directory, const char* suffix,
+                                      SkFontMgr_Custom::Families* families)
+@@ -85,6 +118,11 @@
+                                                nullptr, nullptr)) {
+                         // SkDebugf("---- failed to open <%s> <%d> as a font\n",
+                         //          filename.c_str(), faceIndex);
++#if defined(__ZEDBSD__)
++                        if (instanceIndex == 0) {
++                            load_color_bitmap_face(filename, faceIndex, families);
++                        }
++#endif
+                         continue;
+                     }
+ 

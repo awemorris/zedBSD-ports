@@ -1,0 +1,464 @@
+diff --git a/ui/ozone/platform/keiland/keiland_window.cc b/ui/ozone/platform/keiland/keiland_window.cc
+--- a/ui/ozone/platform/keiland/keiland_window.cc
++++ b/ui/ozone/platform/keiland/keiland_window.cc
+@@ -68,6 +68,7 @@
+ #include <algorithm>
+ #include <atomic>
+ #include <cmath>
++#include <utility>
+ 
+ #include "base/command_line.h"
+ #include "base/functional/bind.h"
+@@ -174,6 +175,16 @@
+          base::Microseconds(static_cast<int64_t>(input.time_us));
+ }
+ 
++// The compositor's time (the low 32 bits of CLOCK_MONOTONIC's milliseconds)
++// as libkeiland gives it in its own inputs: in microseconds of the full
++// clock, or `now_us` when it is far from it, another clock's.
++uint64_t TouchTime(uint32_t time_ms, uint64_t now_us) {
++  constexpr uint32_t kFarBehindMs = 2000;
++  const uint64_t now_ms = now_us / 1000;
++  const uint32_t behind_ms = static_cast<uint32_t>(now_ms) - time_ms;
++  return behind_ms > kFarBehindMs ? now_us : (now_ms - behind_ms) * 1000;
++}
++
+ // The first character of a key's UTF-8 text, or 0.
+ base_icu::UChar32 FirstCharacter(const char* text) {
+   const size_t length = strnlen(text, KL_WINDOW_TEXT_MAX);
+@@ -340,6 +351,9 @@
+   if (wl_pointer_) {
+     wl_pointer_destroy(wl_pointer_.ExtractAsDangling());
+   }
++  if (wl_touch_) {
++    wl_touch_destroy(wl_touch_.ExtractAsDangling());
++  }
+   if (wl_seat_) {
+     wl_seat_destroy(wl_seat_.ExtractAsDangling());
+   }
+@@ -543,6 +557,86 @@
+       OnSubPointerAxisSource, OnSubPointerAxisStop,   OnSubPointerAxisDiscrete,
+   };
+ 
++  // libkeiland hears the fingers on the window's own surface and leaves
++  // those on any other alone: here only the popups' and the video's are
++  // followed, so that no finger is heard twice.
++  static void OnSubTouchDown(void* data,
++                             wl_touch* touch,
++                             uint32_t serial,
++                             uint32_t time,
++                             wl_surface* surface,
++                             int32_t id,
++                             wl_fixed_t sx,
++                             wl_fixed_t sy) {
++    auto* self = static_cast<KeilandWindow*>(data);
++    // The number may be that of a finger whose surface went before its lift.
++    self->subsurface_fingers_.erase(id);
++    if (!surface) {
++      return;
++    }
++    KeilandWindow* window = nullptr;
++    if (surface == self->video_subsurface_) {
++      window = self;
++    } else {
++      for (KeilandWindow* child : self->subsurface_children_) {
++        if (child->wayland_surface() == surface) {
++          window = child;
++          break;
++        }
++      }
++    }
++    if (!window) {
++      return;
++    }
++    self->subsurface_fingers_[id] = window->AsWeakPtr();
++    self->QueueSubsurfaceTouch(KL_WINDOW_TOUCH_DOWN, id, time,
++                               wl_fixed_to_double(sx), wl_fixed_to_double(sy));
++  }
++
++  static void OnSubTouchUp(void* data,
++                           wl_touch* touch,
++                           uint32_t serial,
++                           uint32_t time,
++                           int32_t id) {
++    auto* self = static_cast<KeilandWindow*>(data);
++    self->QueueSubsurfaceTouch(KL_WINDOW_TOUCH_UP, id, time, 0, 0);
++    self->subsurface_fingers_.erase(id);
++  }
++
++  static void OnSubTouchMotion(void* data,
++                               wl_touch* touch,
++                               uint32_t time,
++                               int32_t id,
++                               wl_fixed_t sx,
++                               wl_fixed_t sy) {
++    static_cast<KeilandWindow*>(data)->QueueSubsurfaceTouch(
++        KL_WINDOW_TOUCH_MOTION, id, time, wl_fixed_to_double(sx),
++        wl_fixed_to_double(sy));
++  }
++
++  static void OnSubTouchFrame(void* data, wl_touch* touch) {}
++
++  // libkeiland tells the window of a cancel whichever surfaces the fingers
++  // are on, and HandleTouch() then ends them all.
++  static void OnSubTouchCancel(void* data, wl_touch* touch) {
++    static_cast<KeilandWindow*>(data)->subsurface_fingers_.clear();
++  }
++
++  static void OnSubTouchShape(void* data,
++                              wl_touch* touch,
++                              int32_t id,
++                              wl_fixed_t major,
++                              wl_fixed_t minor) {}
++  static void OnSubTouchOrientation(void* data,
++                                    wl_touch* touch,
++                                    int32_t id,
++                                    wl_fixed_t orientation) {}
++
++  static constexpr wl_touch_listener kSubTouchListener = {
++      OnSubTouchDown,   OnSubTouchUp,    OnSubTouchMotion,      OnSubTouchFrame,
++      OnSubTouchCancel, OnSubTouchShape, OnSubTouchOrientation,
++  };
++
+   static void OnSeatCapabilities(void* data, wl_seat* seat, uint32_t caps) {
+     auto* self = static_cast<KeilandWindow*>(data);
+     if ((caps & WL_SEAT_CAPABILITY_POINTER) && !self->wl_pointer_) {
+@@ -551,6 +645,12 @@
+         wl_pointer_add_listener(self->wl_pointer_, &kSubPointerListener, self);
+       }
+     }
++    if ((caps & WL_SEAT_CAPABILITY_TOUCH) && !self->wl_touch_) {
++      self->wl_touch_ = wl_seat_get_touch(seat);
++      if (self->wl_touch_) {
++        wl_touch_add_listener(self->wl_touch_, &kSubTouchListener, self);
++      }
++    }
+   }
+ 
+   static void OnSeatName(void* data, wl_seat* seat, const char* name) {}
+@@ -1000,16 +1100,72 @@
+     queued.push_back(input);
+   }
+ 
++  // The touches on the popups and the video came by another listener: each
++  // is handed on before the window's first input later than it, as the same
++  // finger's number may end on one surface and begin on another.
++  const std::vector<SubsurfaceTouch> touches =
++      std::exchange(subsurface_touches_, {});
++  auto touch = touches.begin();
++
+   base::WeakPtr<KeilandWindow> alive = weak_ptr_factory_.GetWeakPtr();
+   for (const kl_window_event& event : queued) {
++    for (; touch != touches.end() && touch->time_us < event.time_us; ++touch) {
++      if (!DeliverSubsurfaceTouch(*touch)) {
++        return false;
++      }
++    }
+     HandleEvent(event);
+     if (!alive) {
+       return false;
+     }
+   }
++  for (; touch != touches.end(); ++touch) {
++    if (!DeliverSubsurfaceTouch(*touch)) {
++      return false;
++    }
++  }
+   return true;
+ }
+ 
++// Keeps what a finger on a popup or the video did for the delivery after
++// the dispatch: a delegate told during the dispatch could destroy the
++// window, and its connection with it, under the dispatch.  The place is the
++// surface's, in the desktop's units.
++void KeilandWindow::QueueSubsurfaceTouch(unsigned kind,
++                                         int32_t id,
++                                         uint32_t time_ms,
++                                         double x,
++                                         double y) {
++  auto it = subsurface_fingers_.find(id);
++  if (it == subsurface_fingers_.end()) {
++    return;
++  }
++  const float scale = KeilandScreen::GetCurrentScale() > 0.0f
++                          ? KeilandScreen::GetCurrentScale()
++                          : 1.0f;
++  SubsurfaceTouch touch;
++  touch.window = it->second;
++  touch.kind = kind;
++  touch.id = id;
++  touch.place = gfx::PointF(static_cast<float>(x * scale),
++                            static_cast<float>(y * scale));
++  if (it->second.get() == this) {
++    touch.place += video_dst_rect_.OffsetFromOrigin();
++  }
++  touch.time_us = TouchTime(time_ms, kl_clock_us());
++  subsurface_touches_.push_back(touch);
++}
++
++// Returns false once the window was destroyed by a delegate's callback.
++bool KeilandWindow::DeliverSubsurfaceTouch(const SubsurfaceTouch& touch) {
++  base::WeakPtr<KeilandWindow> alive = weak_ptr_factory_.GetWeakPtr();
++  HandleTouch(touch.window.get(), touch.kind, touch.id, touch.place,
++              base::TimeTicks() +
++                  base::Microseconds(static_cast<int64_t>(touch.time_us)),
++              EF_NONE);
++  return !!alive;
++}
++
+ void KeilandWindow::ScheduleRepeat() {
+   const int wait_ms = kl_window_repeat_wait(window_, kl_clock_us());
+   if (wait_ms < 0) {
+@@ -1047,7 +1203,10 @@
+     case KL_WINDOW_TOUCH_MOTION:
+     case KL_WINDOW_TOUCH_UP:
+     case KL_WINDOW_TOUCH_CANCEL:
+-      HandleTouch(input);
++      HandleTouch(this, input.kind, input.id,
++                  gfx::PointF(static_cast<float>(input.x),
++                              static_cast<float>(input.y)),
++                  EventTime(input), ModifierFlags(input.modifiers));
+       break;
+     case KL_WINDOW_AXIS:
+       HandleAxis(input);
+@@ -1180,52 +1339,72 @@
+   target->delegate_->DispatchEvent(&event);
+ }
+ 
+-void KeilandWindow::HandleTouch(const kl_window_event& input) {
+-  const int modifiers = ModifierFlags(input.modifiers);
+-  const base::TimeTicks timestamp = EventTime(input);
+-
+-  switch (input.kind) {
++// A finger belongs to one window from its press to its lift.  As with the
++// mouse, a press is given to the window that has the capture, so that an open
++// menu hears the press outside it and closes; a capture of another toplevel
++// has no say, its places being those of another window.
++//
++// `source` is the window whose pixels `place` is in, this one or a popup of
++// it; nullptr when that popup has gone, and then only a lift still counts.
++void KeilandWindow::HandleTouch(KeilandWindow* source,
++                                unsigned kind,
++                                int32_t id,
++                                const gfx::PointF& place,
++                                base::TimeTicks timestamp,
++                                int modifiers) {
++  switch (kind) {
+     case KL_WINDOW_TOUCH_DOWN: {
+-      const gfx::PointF loc(static_cast<float>(input.x),
+-                            static_cast<float>(input.y));
+-      touch_points_[input.id] = loc;
+-      TouchEvent event(EventType::kTouchPressed, loc, loc, timestamp,
+-                       PointerDetails(EventPointerType::kTouch, input.id),
+-                       modifiers);
+-      delegate_->DispatchEvent(&event);
++      if (!source) {
++        return;
++      }
++      // A finger of this number whose lift was never told ends first: a
++      // second press of a pressed finger is ignored by the recognizers.
++      base::WeakPtr<KeilandWindow> alive = weak_ptr_factory_.GetWeakPtr();
++      base::WeakPtr<KeilandWindow> source_alive = source->AsWeakPtr();
++      CancelTouch(id, timestamp, modifiers);
++      if (!alive || !source_alive) {
++        return;
++      }
++      KeilandWindow* target = manager_->GetCaptureWindow();
++      if (!target || target->toplevel_parent() != this) {
++        target = source;
++      }
++      const TouchPoint point = {
++          target->AsWeakPtr(),
++          place + (source->bounds_.origin() - target->bounds_.origin())};
++      touch_points_[id] = point;
++      DispatchTouch(point, EventType::kTouchPressed, id, timestamp, modifiers);
+       break;
+     }
+     case KL_WINDOW_TOUCH_MOTION: {
+-      const gfx::PointF loc(static_cast<float>(input.x),
+-                            static_cast<float>(input.y));
+-      touch_points_[input.id] = loc;
+-      TouchEvent event(EventType::kTouchMoved, loc, loc, timestamp,
+-                       PointerDetails(EventPointerType::kTouch, input.id),
+-                       modifiers);
+-      delegate_->DispatchEvent(&event);
++      auto it = touch_points_.find(id);
++      if (it == touch_points_.end() || !it->second.target || !source) {
++        return;
++      }
++      it->second.location = place + (source->bounds_.origin() -
++                                     it->second.target->bounds_.origin());
++      const TouchPoint point = it->second;
++      DispatchTouch(point, EventType::kTouchMoved, id, timestamp, modifiers);
+       break;
+     }
+     case KL_WINDOW_TOUCH_UP: {
+-      gfx::PointF loc;
+-      auto it = touch_points_.find(input.id);
+-      if (it != touch_points_.end()) {
+-        loc = it->second;
+-        touch_points_.erase(it);
+-      }
+-      TouchEvent event(EventType::kTouchReleased, loc, loc, timestamp,
+-                       PointerDetails(EventPointerType::kTouch, input.id),
+-                       modifiers);
+-      delegate_->DispatchEvent(&event);
++      auto it = touch_points_.find(id);
++      if (it == touch_points_.end()) {
++        return;
++      }
++      const TouchPoint point = it->second;
++      touch_points_.erase(it);
++      DispatchTouch(point, EventType::kTouchReleased, id, timestamp,
++                    modifiers);
+       break;
+     }
+     case KL_WINDOW_TOUCH_CANCEL: {
+-      for (const auto& [id, loc] : touch_points_) {
+-        TouchEvent event(EventType::kTouchCancelled, loc, loc, timestamp,
+-                         PointerDetails(EventPointerType::kTouch, id),
+-                         modifiers);
+-        delegate_->DispatchEvent(&event);
++      const base::flat_map<int32_t, TouchPoint> points =
++          std::exchange(touch_points_, {});
++      for (const auto& [finger, point] : points) {
++        DispatchTouch(point, EventType::kTouchCancelled, finger, timestamp,
++                      modifiers);
+       }
+-      touch_points_.clear();
+       break;
+     }
+     default:
+@@ -1233,6 +1412,35 @@
+   }
+ }
+ 
++void KeilandWindow::CancelTouch(int32_t id,
++                                base::TimeTicks timestamp,
++                                int modifiers) {
++  auto it = touch_points_.find(id);
++  if (it == touch_points_.end()) {
++    return;
++  }
++  const TouchPoint point = it->second;
++  touch_points_.erase(it);
++  DispatchTouch(point, EventType::kTouchCancelled, id, timestamp, modifiers);
++}
++
++// Tells a finger's window of it, unless the window has gone.  The delegate
++// may destroy any window, the one that took the input too: `point` is the
++// caller's copy and nothing of a window is touched after the call.
++// static
++void KeilandWindow::DispatchTouch(const TouchPoint& point,
++                                  EventType type,
++                                  int32_t id,
++                                  base::TimeTicks timestamp,
++                                  int modifiers) {
++  if (!point.target) {
++    return;
++  }
++  TouchEvent event(type, point.location, point.location, timestamp,
++                   PointerDetails(EventPointerType::kTouch, id), modifiers);
++  point.target->delegate_->DispatchEvent(&event);
++}
++
+ void KeilandWindow::HandleAxis(const kl_window_event& input) {
+   // libkeiland's distances are the surface's pixels, down and right
+   // positive; a wheel's offset is up and left positive.
+diff --git a/ui/ozone/platform/keiland/keiland_window.h b/ui/ozone/platform/keiland/keiland_window.h
+--- a/ui/ozone/platform/keiland/keiland_window.h
++++ b/ui/ozone/platform/keiland/keiland_window.h
+@@ -13,7 +13,9 @@
+ #include "base/containers/flat_map.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
++#include "base/time/time.h"
+ #include "base/timer/timer.h"
++#include "ui/events/types/event_type.h"
+ #include "ui/gfx/geometry/point_f.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/native_ui_types.h"
+@@ -36,6 +38,7 @@
+ struct wl_subcompositor;
+ struct wl_subsurface;
+ struct wl_surface;
++struct wl_touch;
+ struct wp_viewport;
+ struct wp_viewporter;
+ 
+@@ -141,6 +144,25 @@
+ 
+  private:
+   friend struct KeilandWaylandCallbacks;
++
++  // A finger on the screen: the window that hears it from its press to its
++  // lift, and where that window last heard it, in that window's pixels.
++  struct TouchPoint {
++    base::WeakPtr<KeilandWindow> target;
++    gfx::PointF location;
++  };
++
++  // A touch on a popup's surface or the video's, heard during a dispatch
++  // and waiting for its end: a KL_WINDOW_TOUCH_* kind and the place in the
++  // pixels of `window`, the popup or (for the video) this window.
++  struct SubsurfaceTouch {
++    base::WeakPtr<KeilandWindow> window;
++    unsigned kind = 0;
++    int32_t id = 0;
++    gfx::PointF place;
++    uint64_t time_us = 0;
++  };
++
+   KeilandWindow(PlatformWindowDelegate* delegate,
+                 KeilandWindowManager* manager,
+                 kl_window* window,
+@@ -172,7 +194,24 @@
+   void HandleEvent(const kl_window_event& input);
+   void HandleMotion(const kl_window_event& input);
+   void HandleButton(const kl_window_event& input);
+-  void HandleTouch(const kl_window_event& input);
++  void HandleTouch(KeilandWindow* source,
++                   unsigned kind,
++                   int32_t id,
++                   const gfx::PointF& place,
++                   base::TimeTicks timestamp,
++                   int modifiers);
++  void QueueSubsurfaceTouch(unsigned kind,
++                            int32_t id,
++                            uint32_t time_ms,
++                            double x,
++                            double y);
++  bool DeliverSubsurfaceTouch(const SubsurfaceTouch& touch);
++  void CancelTouch(int32_t id, base::TimeTicks timestamp, int modifiers);
++  static void DispatchTouch(const TouchPoint& point,
++                            EventType type,
++                            int32_t id,
++                            base::TimeTicks timestamp,
++                            int modifiers);
+   void HandleAxis(const kl_window_event& input);
+   void HandleKey(const kl_window_event& input);
+   void HandleResize();
+@@ -201,9 +240,14 @@
+   raw_ptr<kl_gpu_buffer_v1> kl_gpu_buffer_v1_ = nullptr;
+   raw_ptr<wl_seat> wl_seat_ = nullptr;
+   raw_ptr<wl_pointer> wl_pointer_ = nullptr;
++  raw_ptr<wl_touch> wl_touch_ = nullptr;
+   std::vector<KeilandWindow*> subsurface_children_;
+   raw_ptr<KeilandWindow> pointer_child_ = nullptr;
+   bool pointer_over_video_ = false;
++  // The fingers on the popups and the video, each with the popup or (for
++  // the video) this window, and what they did since the last delivery.
++  base::flat_map<int32_t, base::WeakPtr<KeilandWindow>> subsurface_fingers_;
++  std::vector<SubsurfaceTouch> subsurface_touches_;
+ 
+   raw_ptr<wl_surface> video_subsurface_ = nullptr;
+   raw_ptr<wl_subsurface> video_wl_subsurface_ = nullptr;
+@@ -240,7 +284,7 @@
+   // The pointer's place and the buttons held.
+   gfx::PointF pointer_;
+   int button_flags_ = 0;
+-  base::flat_map<int32_t, gfx::PointF> touch_points_;
++  base::flat_map<int32_t, TouchPoint> touch_points_;
+ 
+   std::unique_ptr<KeilandTitlebar> titlebar_;
+   // The file chooser over this window (a toplevel's only).
